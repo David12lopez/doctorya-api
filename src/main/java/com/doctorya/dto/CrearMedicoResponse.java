@@ -9,7 +9,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class CrearMedicoResponse {
 
+    // Respuesta que devuelve la API despues de registrar un medico.
     private String mensaje;
-    private Integer id;
+    private Long id;
     private String nombre;
 }

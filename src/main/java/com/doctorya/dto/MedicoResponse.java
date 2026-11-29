@@ -9,7 +9,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class MedicoResponse {
 
-    private Integer id;
+    // Datos que devuelve la API al consultar un medico.
+    private Long id;
     private String nombres;
     private String apellidos;
     private String tipoDocumento;
