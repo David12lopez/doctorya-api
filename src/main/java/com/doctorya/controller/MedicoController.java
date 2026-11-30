@@ -1,5 +1,6 @@
 package com.doctorya.controller;
 
+import com.doctorya.dto.ActualizarMedicoRequest;
 import com.doctorya.dto.CrearMedicoRequest;
 import com.doctorya.dto.CrearMedicoResponse;
 import com.doctorya.dto.MedicoResponse;
@@ -8,15 +9,11 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.bind.annotation.*;
 
-// Recibe las solicitudes HTTP relacionadas con los medicos.
+import java.util.List;
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/medicos")
 @RequiredArgsConstructor
@@ -24,33 +21,39 @@ public class MedicoController {
 
     private final MedicoService medicoService;
 
-    // Valida los datos, registra el medico y responde con HTTP 201.
     @PostMapping
-    public ResponseEntity<CrearMedicoResponse> crear(
-            @Valid @RequestBody CrearMedicoRequest request
-    ) {
-        CrearMedicoResponse response = medicoService.crear(request);
-
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(response);
+    public ResponseEntity<CrearMedicoResponse> crear(@Valid @RequestBody CrearMedicoRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(medicoService.crear(request));
     }
 
-    // Consulta un medico por su identificador y responde con HTTP 200.
+    @GetMapping
+    public ResponseEntity<List<MedicoResponse>> listar() {
+        return ResponseEntity.ok(medicoService.listar());
+    }
+
     @GetMapping("/{id}")
-    public ResponseEntity<MedicoResponse> consultarPorId(
-            @PathVariable("id") Long id
-    ) {
-        // Los identificadores generados por la base son positivos.
-        if (id <= 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Datos inválidos"
-            );
-        }
+    public ResponseEntity<MedicoResponse> consultarPorId(@PathVariable("id") Long id) {
+        return ResponseEntity.ok(medicoService.consultarPorId(id));
+    }
 
-        MedicoResponse response = medicoService.consultarPorId(id);
+    // PUT recibe los mismos campos obligatorios que la creacion.
+    @PutMapping("/{id}")
+    public ResponseEntity<Map<String, String>> actualizar(
+            @PathVariable("id") Long id, @Valid @RequestBody CrearMedicoRequest request) {
+        medicoService.actualizar(id, request);
+        return ResponseEntity.ok(Map.of("mensaje", "Datos actualizados"));
+    }
 
-        return ResponseEntity.ok(response);
+    @PatchMapping("/{id}")
+    public ResponseEntity<Map<String, String>> actualizarParcial(
+            @PathVariable("id") Long id, @RequestBody ActualizarMedicoRequest request) {
+        medicoService.actualizarParcial(id, request);
+        return ResponseEntity.ok(Map.of("mensaje", "Datos actualizados"));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Map<String, String>> eliminar(@PathVariable("id") Long id) {
+        medicoService.eliminar(id);
+        return ResponseEntity.ok(Map.of("mensaje", "Médico eliminado"));
     }
 }

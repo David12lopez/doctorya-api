@@ -1,117 +1,149 @@
 package com.doctorya.service;
 
+import com.doctorya.dto.ActualizarMedicoRequest;
 import com.doctorya.dto.CrearMedicoRequest;
 import com.doctorya.dto.CrearMedicoResponse;
 import com.doctorya.dto.MedicoResponse;
 import com.doctorya.entity.Medico;
-import com.doctorya.entity.PaisTelefono;
-import com.doctorya.entity.TipoDocumento;
 import com.doctorya.repository.MedicoRepository;
 import com.doctorya.repository.PaisTelefonoRepository;
 import com.doctorya.repository.TipoDocumentoRepository;
+import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
+
 @Service
 @RequiredArgsConstructor
 public class MedicoService {
 
-    // Repositorios necesarios para acceder a la base de datos.
     private final MedicoRepository medicoRepository;
     private final TipoDocumentoRepository tipoDocumentoRepository;
     private final PaisTelefonoRepository paisTelefonoRepository;
+    private final Validator validator;
 
-    // Ejecuta el registro dentro de una transaccion.
     @Transactional
     public CrearMedicoResponse crear(CrearMedicoRequest request) {
+        Medico medico = new Medico();
+        asignarDatos(medico, request);
+        Medico guardado = medicoRepository.saveAndFlush(medico);
+        return new CrearMedicoResponse("Médico creado", guardado.getId(),
+                guardado.getNombres() + " " + guardado.getApellidos());
+    }
 
-        // Verifica que el tipo de documento exista en el catalogo.
-        TipoDocumento tipoDocumento = tipoDocumentoRepository
-                .findById(request.getTipoDocumentoId())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "Datos inválidos"
-                ));
+    @Transactional(readOnly = true)
+    public List<MedicoResponse> listar() {
+        return medicoRepository.findAll(Sort.by("id")).stream()
+                .map(this::convertirRespuesta).toList();
+    }
 
-        // Verifica que el pais exista en el catalogo.
-        PaisTelefono paisTelefono = paisTelefonoRepository
-                .findById(request.getPaisTelefonoId())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "Datos inválidos"
-                ));
+    @Transactional(readOnly = true)
+    public MedicoResponse consultarPorId(Long id) {
+        return convertirRespuesta(buscarMedico(id));
+    }
 
-        // Comprueba si el documento ya esta registrado.
-        boolean documentoExiste = medicoRepository
-                .existsByTipoDocumento_IdAndNumeroDocumento(
-                        request.getTipoDocumentoId(),
-                        request.getNumeroDocumento()
-                );
+    // PUT reemplaza los datos editables. La formacion puede quedar sin informacion.
+    @Transactional
+    public MedicoResponse actualizar(Long id, CrearMedicoRequest request) {
+        Medico medico = buscarMedico(id);
+        asignarDatos(medico, request);
+        return convertirRespuesta(medicoRepository.saveAndFlush(medico));
+    }
 
-        // Comprueba si el registro profesional ya esta registrado.
-        boolean registroExiste = medicoRepository
-                .existsByRegistroMedico(request.getRegistroMedico());
+    @Transactional
+    public MedicoResponse actualizarParcial(Long id, ActualizarMedicoRequest cambios) {
+        Medico medico = buscarMedico(id);
+        CrearMedicoRequest datos = new CrearMedicoRequest();
 
+        // Partimos de los datos guardados y cambiamos solo los campos recibidos.
+        datos.setNombres(cambios.contiene("nombres") ? cambios.getNombres() : medico.getNombres());
+        datos.setApellidos(cambios.contiene("apellidos") ? cambios.getApellidos() : medico.getApellidos());
+        datos.setTipoDocumentoId(cambios.contiene("tipoDocumentoId") ? cambios.getTipoDocumentoId() : medico.getTipoDocumento().getId());
+        datos.setNumeroDocumento(cambios.contiene("numeroDocumento") ? cambios.getNumeroDocumento() : medico.getNumeroDocumento());
+        datos.setCorreo(cambios.contiene("correo") ? cambios.getCorreo() : medico.getCorreo());
+        datos.setPaisTelefonoId(cambios.contiene("paisTelefonoId") ? cambios.getPaisTelefonoId() : medico.getPaisTelefono().getId());
+        datos.setTelefono(cambios.contiene("telefono") ? cambios.getTelefono() : medico.getTelefono());
+        datos.setRegistroMedico(cambios.contiene("registroMedico") ? cambios.getRegistroMedico() : medico.getRegistroMedico());
+        datos.setFormacion(cambios.contiene("formacion") ? cambios.getFormacion() : medico.getFormacion());
+
+        // Se valida el resultado completo antes de modificar la entidad.
+        asignarDatos(medico, datos);
+        return convertirRespuesta(medicoRepository.saveAndFlush(medico));
+    }
+
+    @Transactional
+    public void eliminar(Long id) {
+        Medico medico = buscarMedico(id);
+        medicoRepository.delete(medico);
+        // Fuerza la operacion para detectar si otra tabla impide eliminarlo.
+        medicoRepository.flush();
+    }
+
+    private Medico buscarMedico(Long id) {
+        if (id == null || id <= 0) {
+            throw datosInvalidos();
+        }
+        return medicoRepository.findById(id).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Médico no encontrado"));
+    }
+
+    private void asignarDatos(Medico medico, CrearMedicoRequest request) {
+        if (!validator.validate(request).isEmpty()) {
+            throw datosInvalidos();
+        }
+        var tipoDocumento = tipoDocumentoRepository.findById(request.getTipoDocumentoId())
+                .orElseThrow(this::datosInvalidos);
+        var paisTelefono = paisTelefonoRepository.findById(request.getPaisTelefonoId())
+                .orElseThrow(this::datosInvalidos);
+
+        // El documento y el registro deben ser unicos, incluso al actualizar.
+        Long id = medico.getId();
+        boolean documentoExiste = id == null
+                ? medicoRepository.existsByTipoDocumento_IdAndNumeroDocumento(
+                        request.getTipoDocumentoId(), request.getNumeroDocumento())
+                : medicoRepository.existsByTipoDocumento_IdAndNumeroDocumentoAndIdNot(
+                        request.getTipoDocumentoId(), request.getNumeroDocumento(), id);
+        boolean registroExiste = id == null
+                ? medicoRepository.existsByRegistroMedico(request.getRegistroMedico())
+                : medicoRepository.existsByRegistroMedicoAndIdNot(request.getRegistroMedico(), id);
         if (documentoExiste || registroExiste) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Médico ya existente"
-            );
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Médico ya existente");
         }
 
-        // Convierte los datos de entrada en una entidad.
-        Medico medico = new Medico();
+        medico.setTipoDocumento(tipoDocumento);
+        medico.setPaisTelefono(paisTelefono);
         medico.setNombres(request.getNombres());
         medico.setApellidos(request.getApellidos());
-        medico.setTipoDocumento(tipoDocumento);
         medico.setNumeroDocumento(request.getNumeroDocumento());
         medico.setCorreo(request.getCorreo());
-        medico.setPaisTelefono(paisTelefono);
         medico.setTelefono(request.getTelefono());
         medico.setRegistroMedico(request.getRegistroMedico());
         medico.setFormacion(request.getFormacion());
-
-        // Guarda el medico y obtiene el identificador generado.
-        Medico guardado = medicoRepository.save(medico);
-
-        // Construye la respuesta acordada para la creacion.
-        return new CrearMedicoResponse(
-                "Médico creado",
-                guardado.getId(),
-                guardado.getNombres() + " " + guardado.getApellidos()
-        );
     }
 
-    // Consulta sin realizar modificaciones en la base de datos.
-    @Transactional(readOnly = true)
-    public MedicoResponse consultarPorId(Long id) {
+    private ResponseStatusException datosInvalidos() {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Datos inválidos");
+    }
 
-        // Busca el medico e informa que no existe.
-        Medico medico = medicoRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Médico no encontrado"
-                ));
-
-        // Construye la respuesta con los nombres de los catalogos.
+    // La respuesta muestra los nombres de los catalogos en lugar de sus IDs.
+    private MedicoResponse convertirRespuesta(Medico medico) {
         MedicoResponse response = new MedicoResponse();
         response.setId(medico.getId());
+        response.setTipoDocumento(medico.getTipoDocumento().getNombre());
+        response.setPaisTelefono(medico.getPaisTelefono().getNombre());
+        response.setIndicativoPais(medico.getPaisTelefono().getIndicativoPais());
         response.setNombres(medico.getNombres());
         response.setApellidos(medico.getApellidos());
-        response.setTipoDocumento(medico.getTipoDocumento().getNombre());
         response.setNumeroDocumento(medico.getNumeroDocumento());
         response.setCorreo(medico.getCorreo());
-        response.setPaisTelefono(medico.getPaisTelefono().getNombre());
-        response.setIndicativoPais(
-                medico.getPaisTelefono().getIndicativoPais()
-        );
         response.setTelefono(medico.getTelefono());
         response.setRegistroMedico(medico.getRegistroMedico());
         response.setFormacion(medico.getFormacion());
-
         return response;
     }
 }

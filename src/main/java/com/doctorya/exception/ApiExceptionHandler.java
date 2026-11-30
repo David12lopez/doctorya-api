@@ -64,6 +64,12 @@ public class ApiExceptionHandler {
                         .body(new ErrorResponse("Médico ya existente"));
             }
 
+            if (causa instanceof SQLException sqlException
+                    && sqlException.getErrorCode() == 1451) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body(new ErrorResponse("Médico con registros asociados"));
+            }
+
             causa = causa.getCause();
         }
 
