@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import jakarta.validation.Valid;
 
 import java.util.List;
 
@@ -31,12 +32,12 @@ public class PacienteController {
     }
 
     @PostMapping
-    public ResponseEntity<Paciente> save(@RequestBody Paciente paciente) {
+    public ResponseEntity<Paciente> save(@Valid @RequestBody Paciente paciente) {
         return ResponseEntity.status(HttpStatus.CREATED).body(pacienteService.save(paciente));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Paciente> update(@PathVariable Integer id, @RequestBody Paciente paciente) {
+    public ResponseEntity<Paciente> update(@PathVariable Integer id, @Valid @RequestBody Paciente paciente) {
         Paciente pacienteActualizado = pacienteService.update(id, paciente);
         if (pacienteActualizado == null) {
             return ResponseEntity.notFound().build();

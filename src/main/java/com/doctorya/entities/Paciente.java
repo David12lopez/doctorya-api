@@ -1,5 +1,7 @@
 package com.doctorya.entities;
+
 import jakarta.persistence.*;
+import jakarta.validation.constraints.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -18,24 +20,37 @@ public class Paciente {
     @Column(name = "id")
     private Integer id;
 
+    @NotBlank(message = "Los nombres son obligatorios")
+    @Size(max = 100, message = "Los nombres no pueden superar 100 caracteres")
     @Column(name = "nombres")
     private String nombres;
 
+    @NotBlank(message = "Los apellidos son obligatorios")
+    @Size(max = 100, message = "Los apellidos no pueden superar 100 caracteres")
     @Column(name = "apellidos")
     private String apellidos;
 
+    @NotBlank(message = "El documento es obligatorio")
+    @Pattern(regexp = "\\d{6,12}", message = "El documento debe tener entre 6 y 12 dígitos")
     @Column(name = "documento")
     private String documento;
 
+    @NotNull(message = "La fecha de nacimiento es obligatoria")
+    @Past(message = "La fecha de nacimiento debe ser una fecha pasada")
     @Column(name = "fecha_nacimiento")
     private LocalDate fechaNacimiento;
 
+    @NotBlank(message = "El teléfono es obligatorio")
+    @Pattern(regexp = "\\d{7,10}", message = "El teléfono debe tener entre 7 y 10 dígitos")
     @Column(name = "telefono")
     private String telefono;
 
+    @NotBlank(message = "El email es obligatorio")
+    @Email(message = "El email no tiene un formato válido")
     @Column(name = "email")
     private String email;
 
+    @Size(max = 150, message = "La dirección no puede superar 150 caracteres")
     @Column(name = "direccion")
     private String direccion;
 }
