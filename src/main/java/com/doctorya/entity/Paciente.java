@@ -1,4 +1,4 @@
-package com.doctorya.entities;
+package com.doctorya.entity;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;

@@ -1,6 +1,6 @@
 package com.doctorya.services;
 
-import com.doctorya.entities.Paciente;
+import com.doctorya.entity.Paciente;
 
 import java.util.List;
 

@@ -31,6 +31,19 @@ CREATE TABLE medicos (
     CONSTRAINT fk_medico_tipo_documento FOREIGN KEY (tipo_documento_id) REFERENCES tipos_documento(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE pacientes (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    nombres VARCHAR(100) NOT NULL,
+    apellidos VARCHAR(100) NOT NULL,
+    documento VARCHAR(20) NOT NULL,
+    fecha_nacimiento DATE NOT NULL,
+    telefono VARCHAR(20) NOT NULL,
+    email VARCHAR(100) NOT NULL,
+    direccion VARCHAR(150),
+    CONSTRAINT uk_paciente_documento UNIQUE (documento),
+    CONSTRAINT uk_paciente_email UNIQUE (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 INSERT INTO tipos_documento (id, nombre, sigla) VALUES
     (1, 'Cédula de ciudadanía', 'CC'),
     (2, 'Cédula de extranjería', 'CE'),

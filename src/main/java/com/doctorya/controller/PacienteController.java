@@ -1,6 +1,6 @@
-package com.doctorya.controllers;
+package com.doctorya.controller;
 
-import com.doctorya.entities.Paciente;
+import com.doctorya.entity.Paciente;
 import com.doctorya.services.IPacienteService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;

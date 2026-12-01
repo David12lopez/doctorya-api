@@ -1,10 +1,12 @@
 package com.doctorya.services.impl;
 
-import com.doctorya.entities.Paciente;
-import com.doctorya.repositories.IPacienteRepository;
+import com.doctorya.entity.Paciente;
+import com.doctorya.repository.IPacienteRepository;
 import com.doctorya.services.IPacienteService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -26,6 +28,12 @@ public class PacienteServiceImpl implements IPacienteService {
 
     @Override
     public Paciente save(Paciente paciente) {
+        if (pacienteRepository.existsByDocumento(paciente.getDocumento())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un paciente con ese documento");
+        }
+        if (pacienteRepository.existsByEmail(paciente.getEmail())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un paciente con ese email");
+        }
         return pacienteRepository.save(paciente);
     }
 
