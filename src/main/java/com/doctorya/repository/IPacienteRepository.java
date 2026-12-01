@@ -7,12 +7,11 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface IPacienteRepository extends JpaRepository<Paciente, Integer> {
 
+    boolean existsByTipoDocumento_IdAndDocumento(Integer tipoDocumentoId, String documento);
 
-    boolean existsByDocumento(String documento);
+    boolean existsByTipoDocumento_IdAndDocumentoAndIdNot(Integer tipoDocumentoId, String documento, Integer id);
 
     boolean existsByEmail(String email);
-
-    boolean existsByDocumentoAndIdNot(String documento, Integer id);
 
     boolean existsByEmailAndIdNot(String email, Integer id);
 }

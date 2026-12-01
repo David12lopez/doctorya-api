@@ -1,7 +1,9 @@
 package com.doctorya.service.impl;
 
 import com.doctorya.entity.Paciente;
+import com.doctorya.entity.TipoDocumento;
 import com.doctorya.repository.IPacienteRepository;
+import com.doctorya.repository.TipoDocumentoRepository;
 import com.doctorya.service.IPacienteService;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
@@ -19,6 +21,7 @@ import java.util.stream.Collectors;
 public class PacienteServiceImpl implements IPacienteService {
 
     private final IPacienteRepository pacienteRepository;
+    private final TipoDocumentoRepository tipoDocumentoRepository;
     private final Validator validator;
 
     @Override
@@ -36,16 +39,20 @@ public class PacienteServiceImpl implements IPacienteService {
     @Override
     public Paciente save(Paciente paciente) {
         paciente.setId(null);
-        validarDuplicados(paciente.getDocumento(), paciente.getEmail(), null);
+        paciente.setTipoDocumento(buscarTipoDocumento(paciente.getTipoDocumento()));
+        validarDuplicados(paciente.getTipoDocumento().getId(),
+                paciente.getDocumento(), paciente.getEmail(), null);
         return pacienteRepository.save(paciente);
     }
 
     @Override
     public Paciente update(Integer id, Paciente paciente) {
         Paciente pacienteDb = findById(id);
-        validarDuplicados(paciente.getDocumento(), paciente.getEmail(), id);
+        TipoDocumento tipo = buscarTipoDocumento(paciente.getTipoDocumento());
+        validarDuplicados(tipo.getId(), paciente.getDocumento(), paciente.getEmail(), id);
         pacienteDb.setNombres(paciente.getNombres());
         pacienteDb.setApellidos(paciente.getApellidos());
+        pacienteDb.setTipoDocumento(tipo);
         pacienteDb.setDocumento(paciente.getDocumento());
         pacienteDb.setFechaNacimiento(paciente.getFechaNacimiento());
         pacienteDb.setTelefono(paciente.getTelefono());
@@ -63,6 +70,9 @@ public class PacienteServiceImpl implements IPacienteService {
         if (paciente.getApellidos() != null) {
             pacienteDb.setApellidos(paciente.getApellidos());
         }
+        if (paciente.getTipoDocumento() != null) {
+            pacienteDb.setTipoDocumento(buscarTipoDocumento(paciente.getTipoDocumento()));
+        }
         if (paciente.getDocumento() != null) {
             pacienteDb.setDocumento(paciente.getDocumento());
         }
@@ -79,7 +89,8 @@ public class PacienteServiceImpl implements IPacienteService {
             pacienteDb.setDireccion(paciente.getDireccion());
         }
         validarPaciente(pacienteDb);
-        validarDuplicados(pacienteDb.getDocumento(), pacienteDb.getEmail(), id);
+        validarDuplicados(pacienteDb.getTipoDocumento().getId(),
+                pacienteDb.getDocumento(), pacienteDb.getEmail(), id);
         return pacienteRepository.save(pacienteDb);
     }
 
@@ -87,6 +98,17 @@ public class PacienteServiceImpl implements IPacienteService {
     public void deleteById(Integer id) {
         findById(id);
         pacienteRepository.deleteById(id);
+    }
+
+    // Busca el tipo completo en el catalogo a partir del id recibido.
+    private TipoDocumento buscarTipoDocumento(TipoDocumento tipo) {
+        if (tipo == null || tipo.getId() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "El tipo de documento es obligatorio");
+        }
+        return tipoDocumentoRepository.findById(tipo.getId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "El tipo de documento no es válido"));
     }
 
     // Valida el paciente completo, ya con los cambios del PATCH aplicados.
@@ -102,13 +124,15 @@ public class PacienteServiceImpl implements IPacienteService {
     }
 
     // idActual es null al crear; al editar excluye al propio paciente.
-    private void validarDuplicados(String documento, String email, Integer idActual) {
+    private void validarDuplicados(Integer tipoDocumentoId, String documento,
+                                   String email, Integer idActual) {
         boolean documentoExiste = idActual == null
-                ? pacienteRepository.existsByDocumento(documento)
-                : pacienteRepository.existsByDocumentoAndIdNot(documento, idActual);
+                ? pacienteRepository.existsByTipoDocumento_IdAndDocumento(tipoDocumentoId, documento)
+                : pacienteRepository.existsByTipoDocumento_IdAndDocumentoAndIdNot(
+                tipoDocumentoId, documento, idActual);
         if (documentoExiste) {
             throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Ya existe un paciente con ese documento");
+                    HttpStatus.CONFLICT, "Ya existe un paciente con ese tipo y número de documento");
         }
 
         boolean emailExiste = idActual == null
@@ -120,4 +144,3 @@ public class PacienteServiceImpl implements IPacienteService {
         }
     }
 }
-

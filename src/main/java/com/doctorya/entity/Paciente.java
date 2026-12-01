@@ -30,8 +30,13 @@ public class Paciente {
     @Column(name = "apellidos")
     private String apellidos;
 
+    @NotNull(message = "El tipo de documento es obligatorio")
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "tipo_documento_id", nullable = false)
+    private TipoDocumento tipoDocumento;
+
     @NotBlank(message = "El documento es obligatorio")
-    @Pattern(regexp = "\\d{6,12}", message = "El documento debe tener entre 6 y 12 dígitos")
+    @Pattern(regexp = "[A-Za-z0-9]{6,12}", message = "El documento debe tener entre 6 y 12 caracteres alfanuméricos")
     @Column(name = "documento")
     private String documento;
 
