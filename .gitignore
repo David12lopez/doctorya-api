@@ -31,3 +31,8 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Configuracion privada de cada equipo.
+.env
+.env.*
+!.env_example
