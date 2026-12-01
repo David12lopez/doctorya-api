@@ -11,4 +11,8 @@ public interface IPacienteRepository extends JpaRepository<Paciente, Integer> {
     boolean existsByDocumento(String documento);
 
     boolean existsByEmail(String email);
+
+    boolean existsByDocumentoAndIdNot(String documento, Integer id);
+
+    boolean existsByEmailAndIdNot(String email, Integer id);
 }

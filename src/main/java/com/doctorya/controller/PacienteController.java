@@ -1,13 +1,16 @@
 package com.doctorya.controller;
 
 import com.doctorya.entity.Paciente;
-import com.doctorya.services.IPacienteService;
+import com.doctorya.service.IPacienteService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import jakarta.validation.Valid;
+import com.doctorya.dto.ErrorResponse;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 
+import java.util.stream.Collectors;
 import java.util.List;
 
 @RestController
@@ -24,11 +27,7 @@ public class PacienteController {
 
     @GetMapping("/{id}")
     public ResponseEntity<Paciente> findById(@PathVariable Integer id) {
-        Paciente paciente = pacienteService.findById(id);
-        if (paciente == null) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(paciente);
+        return ResponseEntity.ok(pacienteService.findById(id));
     }
 
     @PostMapping
@@ -38,28 +37,26 @@ public class PacienteController {
 
     @PutMapping("/{id}")
     public ResponseEntity<Paciente> update(@PathVariable Integer id, @Valid @RequestBody Paciente paciente) {
-        Paciente pacienteActualizado = pacienteService.update(id, paciente);
-        if (pacienteActualizado == null) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(pacienteActualizado);
+        return ResponseEntity.ok(pacienteService.update(id, paciente));
     }
 
     @PatchMapping("/{id}")
     public ResponseEntity<Paciente> patch(@PathVariable Integer id, @RequestBody Paciente paciente) {
-        Paciente pacienteActualizado = pacienteService.patch(id, paciente);
-        if (pacienteActualizado == null) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(pacienteActualizado);
+        return ResponseEntity.ok(pacienteService.patch(id, paciente));
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteById(@PathVariable Integer id) {
-        if (pacienteService.findById(id) == null) {
-            return ResponseEntity.notFound().build();
-        }
         pacienteService.deleteById(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResponse> manejarValidacion(MethodArgumentNotValidException ex) {
+        String mensaje = ex.getBindingResult().getFieldErrors().stream()
+                .map(e -> e.getDefaultMessage())
+                .sorted()
+                .collect(Collectors.joining("; "));
+        return ResponseEntity.badRequest().body(new ErrorResponse(mensaje));
     }
 }

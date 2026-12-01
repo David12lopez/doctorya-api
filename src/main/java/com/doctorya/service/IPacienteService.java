@@ -1,4 +1,4 @@
-package com.doctorya.services;
+package com.doctorya.service;
 
 import com.doctorya.entity.Paciente;
 
