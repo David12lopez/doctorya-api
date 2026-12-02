@@ -5,7 +5,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/bienvenido")
+@RequestMapping("/bienvenido")
 public class BienvenidoController {
 
     // Permite comprobar que la API responde.

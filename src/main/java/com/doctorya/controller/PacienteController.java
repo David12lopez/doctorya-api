@@ -14,7 +14,7 @@ import java.util.stream.Collectors;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/pacientes")
+@RequestMapping("/pacientes")
 @RequiredArgsConstructor
 public class PacienteController {
 

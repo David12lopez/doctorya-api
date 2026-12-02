@@ -19,7 +19,7 @@ import java.util.Map;
 
 // Endpoints de la HU06 - Gestionar listas de espera de citas medicas.
 @RestController
-@RequestMapping("/api/listas-espera")
+@RequestMapping("/listas-espera")
 @RequiredArgsConstructor
 public class ListaEsperaController {
 

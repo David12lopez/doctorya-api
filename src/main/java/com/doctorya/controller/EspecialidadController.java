@@ -12,7 +12,7 @@ import java.util.List;
 
 // Catalogo de especialidades para que el paciente elija (HU06, criterio 2).
 @RestController
-@RequestMapping("/api/especialidades")
+@RequestMapping("/especialidades")
 @RequiredArgsConstructor
 public class EspecialidadController {
 

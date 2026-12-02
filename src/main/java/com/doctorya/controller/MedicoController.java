@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/medicos")
+@RequestMapping("/medicos")
 @RequiredArgsConstructor
 public class MedicoController {
 
