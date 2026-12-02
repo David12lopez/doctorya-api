@@ -5,11 +5,13 @@ import com.doctorya.entity.TipoDocumento;
 import com.doctorya.repository.IPacienteRepository;
 import com.doctorya.repository.TipoDocumentoRepository;
 import com.doctorya.service.IPacienteService;
+import com.doctorya.service.ListaEsperaService;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -22,6 +24,7 @@ public class PacienteServiceImpl implements IPacienteService {
 
     private final IPacienteRepository pacienteRepository;
     private final TipoDocumentoRepository tipoDocumentoRepository;
+    private final ListaEsperaService listaEsperaService;
     private final Validator validator;
 
     @Override
@@ -94,9 +97,17 @@ public class PacienteServiceImpl implements IPacienteService {
         return pacienteRepository.save(pacienteDb);
     }
 
+    // Un paciente activo en una lista de espera no se puede eliminar. Si ya se retiro
+    // (o su cita fue asignada), se elimina junto con su historial de la lista.
     @Override
+    @Transactional
     public void deleteById(Integer id) {
         findById(id);
+        if (listaEsperaService.estaActivoEnListaDeEspera(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "No es posible eliminar al paciente porque está activo en una lista de espera");
+        }
+        listaEsperaService.eliminarHistorialDelPaciente(id);
         pacienteRepository.deleteById(id);
     }
 
