@@ -1,13 +1,13 @@
 package com.doctorya;
 
-import com.doctorya.entity.Especialidad;
-import com.doctorya.entity.Paciente;
-import com.doctorya.entity.TipoDocumento;
-import com.doctorya.repository.IEspecialidadRepository;
-import com.doctorya.repository.IPacienteRepository;
-import com.doctorya.repository.IOfertaListaEsperaRepository;
-import com.doctorya.repository.ISolicitudListaEsperaRepository;
-import com.doctorya.repository.ITipoDocumentoRepository;
+import com.doctorya.entities.Especialidad;
+import com.doctorya.entities.Paciente;
+import com.doctorya.entities.TipoDocumento;
+import com.doctorya.repositories.IEspecialidadRepository;
+import com.doctorya.repositories.IPacienteRepository;
+import com.doctorya.repositories.IOfertaListaEsperaRepository;
+import com.doctorya.repositories.ISolicitudListaEsperaRepository;
+import com.doctorya.repositories.ITipoDocumentoRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

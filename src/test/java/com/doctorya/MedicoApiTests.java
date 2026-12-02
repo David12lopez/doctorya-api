@@ -1,10 +1,10 @@
 package com.doctorya;
 
-import com.doctorya.entity.PaisTelefono;
-import com.doctorya.entity.TipoDocumento;
-import com.doctorya.repository.IMedicoRepository;
-import com.doctorya.repository.IPaisTelefonoRepository;
-import com.doctorya.repository.ITipoDocumentoRepository;
+import com.doctorya.entities.PaisTelefono;
+import com.doctorya.entities.TipoDocumento;
+import com.doctorya.repositories.IMedicoRepository;
+import com.doctorya.repositories.IPaisTelefonoRepository;
+import com.doctorya.repositories.ITipoDocumentoRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
