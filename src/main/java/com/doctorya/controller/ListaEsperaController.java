@@ -1,10 +1,13 @@
 package com.doctorya.controller;
 
+import com.doctorya.dto.AceptarOfertaResponse;
 import com.doctorya.dto.HorarioLiberadoRequest;
 import com.doctorya.dto.HorarioLiberadoResponse;
 import com.doctorya.dto.InscribirListaEsperaRequest;
 import com.doctorya.dto.InscribirListaEsperaResponse;
+import com.doctorya.dto.MensajeResponse;
 import com.doctorya.dto.OfertaResponse;
+import com.doctorya.dto.RechazarOfertaResponse;
 import com.doctorya.dto.SolicitudListaEsperaResponse;
 import com.doctorya.service.ListaEsperaService;
 import jakarta.validation.Valid;
@@ -13,9 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 // Endpoints de la HU06 - Gestionar listas de espera de citas medicas.
 @RestController
@@ -47,9 +48,9 @@ public class ListaEsperaController {
 
     // El paciente se retira de la lista.
     @DeleteMapping("/{id}")
-    public ResponseEntity<Map<String, String>> cancelar(@PathVariable("id") Long id) {
+    public ResponseEntity<MensajeResponse> cancelar(@PathVariable("id") Long id) {
         listaEsperaService.cancelar(id);
-        return ResponseEntity.ok(Map.of("mensaje", "Solicitud retirada de la lista de espera"));
+        return ResponseEntity.ok(new MensajeResponse("Solicitud retirada de la lista de espera"));
     }
 
     // Se libero un horario: se ofrece al primer paciente de la lista y se le notifica.
@@ -66,22 +67,18 @@ public class ListaEsperaController {
     }
 
     @PostMapping("/ofertas/{id}/aceptar")
-    public ResponseEntity<Map<String, Object>> aceptar(@PathVariable("id") Long id) {
+    public ResponseEntity<AceptarOfertaResponse> aceptar(@PathVariable("id") Long id) {
         OfertaResponse oferta = listaEsperaService.aceptar(id);
-        Map<String, Object> respuesta = new LinkedHashMap<>();
-        respuesta.put("mensaje", "Cita confirmada. El paciente salió de la lista de espera");
-        respuesta.put("oferta", oferta);
-        return ResponseEntity.ok(respuesta);
+        return ResponseEntity.ok(new AceptarOfertaResponse(
+                "Cita confirmada. El paciente salió de la lista de espera", oferta));
     }
 
     @PostMapping("/ofertas/{id}/rechazar")
-    public ResponseEntity<Map<String, Object>> rechazar(@PathVariable("id") Long id) {
+    public ResponseEntity<RechazarOfertaResponse> rechazar(@PathVariable("id") Long id) {
         OfertaResponse siguiente = listaEsperaService.rechazar(id);
-        Map<String, Object> respuesta = new LinkedHashMap<>();
-        respuesta.put("mensaje", siguiente == null
+        String mensaje = siguiente == null
                 ? "Oferta rechazada. No hay más pacientes en espera para este horario"
-                : "Oferta rechazada. El horario se ofreció al siguiente paciente");
-        respuesta.put("siguienteOferta", siguiente);
-        return ResponseEntity.ok(respuesta);
+                : "Oferta rechazada. El horario se ofreció al siguiente paciente";
+        return ResponseEntity.ok(new RechazarOfertaResponse(mensaje, siguiente));
     }
 }

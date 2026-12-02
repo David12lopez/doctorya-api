@@ -4,6 +4,7 @@ import com.doctorya.dto.ActualizarMedicoRequest;
 import com.doctorya.dto.CrearMedicoRequest;
 import com.doctorya.dto.CrearMedicoResponse;
 import com.doctorya.dto.MedicoResponse;
+import com.doctorya.dto.MensajeResponse;
 import com.doctorya.service.MedicoService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -12,7 +13,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/medicos")
@@ -38,22 +38,22 @@ public class MedicoController {
 
     // PUT recibe los mismos campos obligatorios que la creacion.
     @PutMapping("/{id}")
-    public ResponseEntity<Map<String, String>> actualizar(
+    public ResponseEntity<MensajeResponse> actualizar(
             @PathVariable("id") Long id, @Valid @RequestBody CrearMedicoRequest request) {
         medicoService.actualizar(id, request);
-        return ResponseEntity.ok(Map.of("mensaje", "Datos actualizados"));
+        return ResponseEntity.ok(new MensajeResponse("Datos actualizados"));
     }
 
     @PatchMapping("/{id}")
-    public ResponseEntity<Map<String, String>> actualizarParcial(
+    public ResponseEntity<MensajeResponse> actualizarParcial(
             @PathVariable("id") Long id, @RequestBody ActualizarMedicoRequest request) {
         medicoService.actualizarParcial(id, request);
-        return ResponseEntity.ok(Map.of("mensaje", "Datos actualizados"));
+        return ResponseEntity.ok(new MensajeResponse("Datos actualizados"));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Map<String, String>> eliminar(@PathVariable("id") Long id) {
+    public ResponseEntity<MensajeResponse> eliminar(@PathVariable("id") Long id) {
         medicoService.eliminar(id);
-        return ResponseEntity.ok(Map.of("mensaje", "Médico eliminado"));
+        return ResponseEntity.ok(new MensajeResponse("Médico eliminado"));
     }
 }
