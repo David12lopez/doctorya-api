@@ -3,5 +3,5 @@ package com.doctorya.acceso.dto;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
-public record CambiarRolRequest(@NotNull @Positive Integer rolId) {
+public record CambiarRolRequest(@NotNull(message = "El rol es obligatorio") @Positive(message = "El rol debe ser un número positivo") Integer rolId) {
 }

@@ -307,7 +307,7 @@ class AccesoApiTests {
         mvc.perform(put("/api/medicos/" + medico + "/rol").header(ENCABEZADO, admin)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.mensaje").value("Datos inválidos"));
+                .andExpect(jsonPath("$.mensaje").value("El rol es obligatorio"));
         mvc.perform(patch("/api/medicos/" + medico + "/acceso").header(ENCABEZADO, admin)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());

@@ -1,6 +1,5 @@
 -- HU12 - Gestion de permisos y accesos del personal medico.
--- Este archivo es independiente de db/init.sql: se ejecuta a mano una sola vez en cada base.
--- Requiere que ya exista la tabla medicos (HU10).
+-- Migracion Flyway: se aplica sola al arrancar la API. Requiere la tabla medicos (V1, HU10).
 SET NAMES utf8mb4;
 
 CREATE TABLE roles (
