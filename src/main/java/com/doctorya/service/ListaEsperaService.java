@@ -22,7 +22,6 @@ import com.doctorya.repository.IPacienteRepository;
 import com.doctorya.repository.MedicoRepository;
 import com.doctorya.repository.OfertaListaEsperaRepository;
 import com.doctorya.repository.SolicitudListaEsperaRepository;
-import jakarta.validation.Validator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Sort;
@@ -54,7 +53,6 @@ public class ListaEsperaService {
     private final MedicoRepository medicoRepository;
     private final EspecialidadRepository especialidadRepository;
     private final NotificacionService notificacionService;
-    private final Validator validator;
     // Tiempo que tiene el paciente para aceptar o rechazar un horario (criterio 9).
     private final long minutosParaResponder;
 
@@ -65,7 +63,6 @@ public class ListaEsperaService {
                               MedicoRepository medicoRepository,
                               EspecialidadRepository especialidadRepository,
                               NotificacionService notificacionService,
-                              Validator validator,
                               @Value("${listaespera.minutos-para-responder:1440}") long minutosParaResponder) {
         this.solicitudRepository = solicitudRepository;
         this.horarioRepository = horarioRepository;
@@ -74,7 +71,6 @@ public class ListaEsperaService {
         this.medicoRepository = medicoRepository;
         this.especialidadRepository = especialidadRepository;
         this.notificacionService = notificacionService;
-        this.validator = validator;
         this.minutosParaResponder = minutosParaResponder;
     }
 
@@ -95,9 +91,6 @@ public class ListaEsperaService {
 
     @Transactional
     public InscribirListaEsperaResponse inscribir(InscribirListaEsperaRequest request) {
-        if (!validator.validate(request).isEmpty()) {
-            throw datosInvalidos();
-        }
         Paciente paciente = buscarPaciente(request.getPacienteId());
         Especialidad especialidad = buscarEspecialidad(request.getEspecialidadId());
         Medico medico = request.getMedicoId() == null ? null : buscarMedico(request.getMedicoId());
@@ -177,9 +170,6 @@ public class ListaEsperaService {
     // Lo llama quien cancela una cita (modulo de citas) o un administrador.
     @Transactional
     public HorarioLiberadoResponse registrarHorarioLiberado(HorarioLiberadoRequest request) {
-        if (!validator.validate(request).isEmpty()) {
-            throw datosInvalidos();
-        }
         Medico medico = buscarMedico(request.getMedicoId());
         Especialidad especialidad = buscarEspecialidad(request.getEspecialidadId());
         if (horarioRepository.existsByMedico_IdAndFechaHoraAndEstadoIn(
