@@ -18,6 +18,8 @@ ni hay que ejecutar scripts a mano: todos los equipos terminan con el mismo esqu
 | V2 | `V2__crear_pacientes.sql` | Tipos TI y RC, pacientes (HU07) |
 | V3 | `V3__crear_lista_espera.sql` | Especialidades, lista de espera, horarios liberados, ofertas (HU06) |
 | V4 | `V4__pacientes_baja_logica.sql` | Baja lógica de pacientes: columnas `activo` y `fecha_baja` |
+| V5 | `V5__crear_medico_especialidad.sql` | Especialidades de cada médico (HU11) |
+| V6 | `V6__crear_horarios_atencion.sql` | Horarios de atención semanales de cada médico (HU11) |
 
 ## Reglas del equipo
 
