@@ -5,7 +5,7 @@ import com.doctorya.dto.CrearMedicoRequest;
 import com.doctorya.dto.CrearMedicoResponse;
 import com.doctorya.dto.MedicoResponse;
 import com.doctorya.dto.MensajeResponse;
-import com.doctorya.service.MedicoService;
+import com.doctorya.service.IMedicoService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -19,7 +19,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class MedicoController {
 
-    private final MedicoService medicoService;
+    private final IMedicoService medicoService;
 
     @PostMapping
     public ResponseEntity<CrearMedicoResponse> crear(@Valid @RequestBody CrearMedicoRequest request) {

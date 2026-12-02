@@ -9,7 +9,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.Collection;
 import java.util.List;
 
-public interface SolicitudListaEsperaRepository extends JpaRepository<SolicitudListaEspera, Long> {
+public interface ISolicitudListaEsperaRepository extends JpaRepository<SolicitudListaEspera, Long> {
 
     // Indica si el paciente sigue dentro de alguna lista de espera.
     boolean existsByPaciente_IdAndEstadoIn(Integer pacienteId, Collection<EstadoSolicitud> estados);

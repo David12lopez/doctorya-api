@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class VencimientoOfertasJob {
 
-    private final ListaEsperaService listaEsperaService;
+    private final IListaEsperaService listaEsperaService;
 
     @Scheduled(
             initialDelayString = "${listaespera.revision-vencidas-ms:60000}",

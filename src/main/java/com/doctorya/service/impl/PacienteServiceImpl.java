@@ -3,9 +3,9 @@ package com.doctorya.service.impl;
 import com.doctorya.entity.Paciente;
 import com.doctorya.entity.TipoDocumento;
 import com.doctorya.repository.IPacienteRepository;
-import com.doctorya.repository.TipoDocumentoRepository;
+import com.doctorya.repository.ITipoDocumentoRepository;
 import com.doctorya.service.IPacienteService;
-import com.doctorya.service.ListaEsperaService;
+import com.doctorya.service.IListaEsperaService;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
@@ -25,8 +25,8 @@ import java.util.stream.Collectors;
 public class PacienteServiceImpl implements IPacienteService {
 
     private final IPacienteRepository pacienteRepository;
-    private final TipoDocumentoRepository tipoDocumentoRepository;
-    private final ListaEsperaService listaEsperaService;
+    private final ITipoDocumentoRepository tipoDocumentoRepository;
+    private final IListaEsperaService listaEsperaService;
     private final Validator validator;
     private final Clock reloj;
 

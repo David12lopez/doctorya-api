@@ -3,7 +3,7 @@ package com.doctorya.repository;
 import com.doctorya.entity.Medico;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface MedicoRepository extends JpaRepository<Medico, Long> {
+public interface IMedicoRepository extends JpaRepository<Medico, Long> {
 
     boolean existsByTipoDocumento_IdAndNumeroDocumento(Integer tipoDocumentoId, String numeroDocumento);
     boolean existsByRegistroMedico(String registroMedico);

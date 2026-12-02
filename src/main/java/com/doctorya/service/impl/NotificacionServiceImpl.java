@@ -1,5 +1,6 @@
-package com.doctorya.service;
+package com.doctorya.service.impl;
 
+import com.doctorya.service.INotificacionService;
 import com.doctorya.entity.HorarioLiberado;
 import com.doctorya.entity.OfertaListaEspera;
 import com.doctorya.entity.Paciente;
@@ -17,10 +18,7 @@ import java.time.format.DateTimeFormatter;
 // si no, deja el mensaje en el log para poder probar en local.
 @Slf4j
 @Service
-public class NotificacionService {
-
-    public static final String CANAL_EMAIL = "EMAIL";
-    public static final String CANAL_SIMULADA = "SIMULADA";
+public class NotificacionServiceImpl implements INotificacionService {
 
     private static final DateTimeFormatter FORMATO =
             DateTimeFormatter.ofPattern("dd/MM/yyyy 'a las' HH:mm");
@@ -29,7 +27,7 @@ public class NotificacionService {
     private final String urlBase;
     private final String remitente;
 
-    public NotificacionService(ObjectProvider<JavaMailSender> mailSender,
+    public NotificacionServiceImpl(ObjectProvider<JavaMailSender> mailSender,
                                @Value("${listaespera.url-base:http://localhost:8081}") String urlBase,
                                @Value("${listaespera.correo-remitente:no-responder@doctorya.com}") String remitente) {
         this.mailSender = mailSender;
@@ -38,6 +36,7 @@ public class NotificacionService {
     }
 
     // Devuelve el canal usado para dejarlo registrado en la oferta.
+    @Override
     public String notificarHorarioDisponible(OfertaListaEspera oferta) {
         Paciente paciente = oferta.getSolicitud().getPaciente();
         String asunto = "DoctorYa: hay una cita disponible para usted";
@@ -63,6 +62,7 @@ public class NotificacionService {
     }
 
     // Texto con la informacion del horario y las instrucciones para confirmar (criterio 7).
+    @Override
     public String construirMensaje(OfertaListaEspera oferta) {
         HorarioLiberado horario = oferta.getHorario();
         Paciente paciente = oferta.getSolicitud().getPaciente();

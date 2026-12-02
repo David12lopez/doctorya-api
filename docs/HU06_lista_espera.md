@@ -42,8 +42,8 @@ Colección de Postman: `postman/HU06_lista_espera.postman_collection.json`.
 | 2 | `especialidadId` obligatorio y `medicoId` opcional; catálogo en `/api/especialidades` |
 | 3 | Se guarda `fecha_inscripcion` y el paciente; la respuesta muestra sus datos |
 | 4 | Orden por `fecha_inscripcion` y `id`; campo `posicion` |
-| 5 | `buscarCandidatos` en `SolicitudListaEsperaRepository` |
-| 6 | `NotificacionService` (correo) |
+| 5 | `buscarCandidatos` en `ISolicitudListaEsperaRepository` |
+| 6 | `INotificacionService` (correo) |
 | 7 | El correo trae horario, médico, fecha límite y las rutas para aceptar o rechazar |
 | 8 | `/ofertas/{id}/aceptar` y `/ofertas/{id}/rechazar` |
 | 9 | Rechazo inmediato o `VencimientoOfertasJob` (revisa cada minuto las ofertas vencidas) |
@@ -71,7 +71,7 @@ Ver [docs/base-de-datos.md](base-de-datos.md).
 ## Pendiente / acuerdos con el equipo
 
 - **Módulo de citas**: todavía no existe. Cuando se construya, al cancelar una cita debe llamar a
-  `ListaEsperaService.registrarHorarioLiberado(...)`, y al aceptar una oferta debe crear la cita
+  `IListaEsperaService.registrarHorarioLiberado(...)`, y al aceptar una oferta debe crear la cita
   con los datos de la oferta (médico, fecha y hora, paciente).
 - **Médico ↔ especialidad**: hoy el médico no tiene especialidad (solo `formacion` en texto libre),
   así que no se valida que el médico elegido pertenezca a la especialidad.

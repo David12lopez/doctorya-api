@@ -1,5 +1,7 @@
-package com.doctorya.service;
+package com.doctorya.service.impl;
 
+import com.doctorya.service.IListaEsperaService;
+import com.doctorya.service.INotificacionService;
 import com.doctorya.dto.EspecialidadResponse;
 import com.doctorya.dto.HorarioLiberadoRequest;
 import com.doctorya.dto.HorarioLiberadoResponse;
@@ -16,12 +18,12 @@ import com.doctorya.entity.Medico;
 import com.doctorya.entity.OfertaListaEspera;
 import com.doctorya.entity.Paciente;
 import com.doctorya.entity.SolicitudListaEspera;
-import com.doctorya.repository.EspecialidadRepository;
-import com.doctorya.repository.HorarioLiberadoRepository;
+import com.doctorya.repository.IEspecialidadRepository;
+import com.doctorya.repository.IHorarioLiberadoRepository;
 import com.doctorya.repository.IPacienteRepository;
-import com.doctorya.repository.MedicoRepository;
-import com.doctorya.repository.OfertaListaEsperaRepository;
-import com.doctorya.repository.SolicitudListaEsperaRepository;
+import com.doctorya.repository.IMedicoRepository;
+import com.doctorya.repository.IOfertaListaEsperaRepository;
+import com.doctorya.repository.ISolicitudListaEsperaRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Sort;
@@ -38,7 +40,7 @@ import java.util.Set;
 // Logica de la HU06: listas de espera de citas medicas.
 @Slf4j
 @Service
-public class ListaEsperaService {
+public class ListaEsperaServiceImpl implements IListaEsperaService {
 
     // Estados en los que el paciente sigue dentro de la lista.
     private static final Set<EstadoSolicitud> ACTIVAS =
@@ -46,23 +48,23 @@ public class ListaEsperaService {
     private static final Set<EstadoHorario> HORARIO_VIGENTE =
             Set.of(EstadoHorario.DISPONIBLE, EstadoHorario.OFRECIDO, EstadoHorario.ASIGNADO);
 
-    private final SolicitudListaEsperaRepository solicitudRepository;
-    private final HorarioLiberadoRepository horarioRepository;
-    private final OfertaListaEsperaRepository ofertaRepository;
+    private final ISolicitudListaEsperaRepository solicitudRepository;
+    private final IHorarioLiberadoRepository horarioRepository;
+    private final IOfertaListaEsperaRepository ofertaRepository;
     private final IPacienteRepository pacienteRepository;
-    private final MedicoRepository medicoRepository;
-    private final EspecialidadRepository especialidadRepository;
-    private final NotificacionService notificacionService;
+    private final IMedicoRepository medicoRepository;
+    private final IEspecialidadRepository especialidadRepository;
+    private final INotificacionService notificacionService;
     // Tiempo que tiene el paciente para aceptar o rechazar un horario (criterio 9).
     private final long minutosParaResponder;
 
-    public ListaEsperaService(SolicitudListaEsperaRepository solicitudRepository,
-                              HorarioLiberadoRepository horarioRepository,
-                              OfertaListaEsperaRepository ofertaRepository,
+    public ListaEsperaServiceImpl(ISolicitudListaEsperaRepository solicitudRepository,
+                              IHorarioLiberadoRepository horarioRepository,
+                              IOfertaListaEsperaRepository ofertaRepository,
                               IPacienteRepository pacienteRepository,
-                              MedicoRepository medicoRepository,
-                              EspecialidadRepository especialidadRepository,
-                              NotificacionService notificacionService,
+                              IMedicoRepository medicoRepository,
+                              IEspecialidadRepository especialidadRepository,
+                              INotificacionService notificacionService,
                               @Value("${listaespera.minutos-para-responder:1440}") long minutosParaResponder) {
         this.solicitudRepository = solicitudRepository;
         this.horarioRepository = horarioRepository;
@@ -79,6 +81,7 @@ public class ListaEsperaService {
     // ---------------------------------------------------------------
 
     @Transactional(readOnly = true)
+    @Override
     public List<EspecialidadResponse> listarEspecialidades() {
         return especialidadRepository.findAll(Sort.by("id")).stream()
                 .map(e -> new EspecialidadResponse(e.getId(), e.getNombre()))
@@ -90,6 +93,7 @@ public class ListaEsperaService {
     // ---------------------------------------------------------------
 
     @Transactional
+    @Override
     public InscribirListaEsperaResponse inscribir(InscribirListaEsperaRequest request) {
         Paciente paciente = buscarPaciente(request.getPacienteId());
         Especialidad especialidad = buscarEspecialidad(request.getEspecialidadId());
@@ -123,6 +127,7 @@ public class ListaEsperaService {
 
     // Lista ordenada por fecha de inscripcion; filtros opcionales.
     @Transactional(readOnly = true)
+    @Override
     public List<SolicitudListaEsperaResponse> listar(Integer especialidadId, Long medicoId) {
         List<SolicitudListaEspera> solicitudes = especialidadId == null
                 ? solicitudRepository.findByEstadoInOrderByFechaInscripcionAscIdAsc(ACTIVAS)
@@ -137,12 +142,14 @@ public class ListaEsperaService {
     }
 
     @Transactional(readOnly = true)
+    @Override
     public SolicitudListaEsperaResponse consultar(Long id) {
         return convertirSolicitud(buscarSolicitud(id));
     }
 
     // El paciente sale voluntariamente de la lista.
     @Transactional
+    @Override
     public void cancelar(Long id) {
         SolicitudListaEspera solicitud = buscarSolicitud(id);
         if (!ACTIVAS.contains(solicitud.getEstado())) {
@@ -169,6 +176,7 @@ public class ListaEsperaService {
 
     // Lo llama quien cancela una cita (modulo de citas) o un administrador.
     @Transactional
+    @Override
     public HorarioLiberadoResponse registrarHorarioLiberado(HorarioLiberadoRequest request) {
         Medico medico = buscarMedico(request.getMedicoId());
         Especialidad especialidad = buscarEspecialidad(request.getEspecialidadId());
@@ -194,6 +202,7 @@ public class ListaEsperaService {
     }
 
     @Transactional(readOnly = true)
+    @Override
     public OfertaResponse consultarOferta(Long id) {
         return convertirOferta(buscarOferta(id));
     }
@@ -203,6 +212,7 @@ public class ListaEsperaService {
     // ---------------------------------------------------------------
 
     @Transactional
+    @Override
     public OfertaResponse aceptar(Long ofertaId) {
         OfertaListaEspera oferta = buscarOfertaPendiente(ofertaId);
         oferta.setEstado(EstadoOferta.ACEPTADA);
@@ -223,6 +233,7 @@ public class ListaEsperaService {
 
     // Devuelve la nueva oferta enviada al siguiente paciente, o null si no hay mas.
     @Transactional
+    @Override
     public OfertaResponse rechazar(Long ofertaId) {
         OfertaListaEspera oferta = buscarOfertaPendiente(ofertaId);
         oferta.setEstado(EstadoOferta.RECHAZADA);
@@ -236,6 +247,7 @@ public class ListaEsperaService {
 
     // Un paciente sigue en la lista mientras espera o tiene un horario ofrecido pendiente de respuesta.
     @Transactional(readOnly = true)
+    @Override
     public boolean estaActivoEnListaDeEspera(Integer pacienteId) {
         return solicitudRepository.existsByPaciente_IdAndEstadoIn(pacienteId, ACTIVAS);
     }
@@ -243,6 +255,7 @@ public class ListaEsperaService {
     // Ofertas sin respuesta a tiempo: se vencen y el horario pasa al siguiente.
     // La ejecuta automaticamente VencimientoOfertasJob.
     @Transactional
+    @Override
     public int procesarOfertasVencidas() {
         List<OfertaListaEspera> vencidas =
                 ofertaRepository.findByEstadoAndFechaLimiteBefore(EstadoOferta.PENDIENTE, ahora());
@@ -290,7 +303,7 @@ public class ListaEsperaService {
         oferta.setFechaEnvio(ahora());
         oferta.setFechaLimite(limite);
         oferta.setEstado(EstadoOferta.PENDIENTE);
-        oferta.setCanalNotificacion(NotificacionService.CANAL_SIMULADA);
+        oferta.setCanalNotificacion(INotificacionService.CANAL_SIMULADA);
         // Se guarda primero para que el mensaje lleve el numero de la oferta.
         oferta = ofertaRepository.saveAndFlush(oferta);
         oferta.setCanalNotificacion(notificacionService.notificarHorarioDisponible(oferta));
