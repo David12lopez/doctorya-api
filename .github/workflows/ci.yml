@@ -1,11 +1,13 @@
 name: CI
 
-# Se ejecuta en cada Pull Request hacia main y cuando se integran cambios a main.
+# Se ejecuta en cada Pull Request hacia main (y en cada nuevo push a esa rama) y cuando se integran cambios a main.
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
+  # Permite ejecutarlo a mano desde la pestaña Actions (disponible cuando el archivo está en main).
+  workflow_dispatch:
 
 # Si llega un commit nuevo a la misma rama, se cancela la ejecucion anterior.
 concurrency:
