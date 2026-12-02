@@ -181,4 +181,13 @@ class MedicoApiTests {
         mvc.perform(patch("/api/medicos/" + id).contentType(MediaType.APPLICATION_JSON)
                         .content("{}")).andExpect(status().isBadRequest());
     }
+
+    @Test
+    void crearConDatosInvalidosIndicaQueCamposFallaron() throws Exception {
+        mvc.perform(post("/api/medicos").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje", containsString("Los nombres son obligatorios")))
+                .andExpect(jsonPath("$.mensaje", containsString("El correo es obligatorio")))
+                .andExpect(jsonPath("$.mensaje", containsString("El registro médico es obligatorio")));
+    }
 }

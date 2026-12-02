@@ -10,15 +10,15 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class InscribirListaEsperaRequest {
 
-    @NotNull
-    @Positive
+    @NotNull(message = "El paciente es obligatorio")
+    @Positive(message = "El paciente no es válido")
     private Integer pacienteId;
 
-    @NotNull
-    @Positive
+    @NotNull(message = "La especialidad es obligatoria")
+    @Positive(message = "La especialidad no es válida")
     private Integer especialidadId;
 
     // Opcional: medico con el que desea la cita.
-    @Positive
+    @Positive(message = "El médico no es válido")
     private Long medicoId;
 }

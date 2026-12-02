@@ -13,16 +13,16 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 public class HorarioLiberadoRequest {
 
-    @NotNull
-    @Positive
+    @NotNull(message = "El médico es obligatorio")
+    @Positive(message = "El médico no es válido")
     private Long medicoId;
 
-    @NotNull
-    @Positive
+    @NotNull(message = "La especialidad es obligatoria")
+    @Positive(message = "La especialidad no es válida")
     private Integer especialidadId;
 
     // Formato: 2026-12-15T09:30:00
-    @NotNull
-    @Future
+    @NotNull(message = "La fecha y hora son obligatorias")
+    @Future(message = "La fecha y hora deben ser futuras")
     private LocalDateTime fechaHora;
 }

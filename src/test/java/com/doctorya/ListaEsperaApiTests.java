@@ -390,4 +390,21 @@ class ListaEsperaApiTests {
         mvc.perform(get("/api/listas-espera/{id}", 99999))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void inscribirConDatosInvalidosIndicaQueCamposFallaron() throws Exception {
+        mvc.perform(post("/api/listas-espera").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje", containsString("El paciente es obligatorio")))
+                .andExpect(jsonPath("$.mensaje", containsString("La especialidad es obligatoria")));
+    }
+
+    @Test
+    void horarioLiberadoConDatosInvalidosIndicaQueCamposFallaron() throws Exception {
+        mvc.perform(post("/api/listas-espera/horarios-liberados")
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje", containsString("El médico es obligatorio")))
+                .andExpect(jsonPath("$.mensaje", containsString("La fecha y hora son obligatorias")));
+    }
 }
