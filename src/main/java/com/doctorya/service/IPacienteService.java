@@ -16,5 +16,9 @@ public interface IPacienteService {
 
     Paciente patch(Integer id, Paciente paciente);
 
+    // Baja logica: conserva el historico del paciente.
     void deleteById(Integer id);
+
+    // Vuelve a activar a un paciente dado de baja.
+    Paciente reactivar(Integer id);
 }

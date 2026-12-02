@@ -14,6 +14,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -26,15 +28,16 @@ public class PacienteServiceImpl implements IPacienteService {
     private final TipoDocumentoRepository tipoDocumentoRepository;
     private final ListaEsperaService listaEsperaService;
     private final Validator validator;
+    private final Clock reloj;
 
     @Override
     public List<Paciente> findAll() {
-        return pacienteRepository.findAll();
+        return pacienteRepository.findByActivoTrue();
     }
 
     @Override
     public Paciente findById(Integer id) {
-        return pacienteRepository.findById(id)
+        return pacienteRepository.findByIdAndActivoTrue(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Paciente no encontrado"));
     }
@@ -42,6 +45,8 @@ public class PacienteServiceImpl implements IPacienteService {
     @Override
     public Paciente save(Paciente paciente) {
         paciente.setId(null);
+        paciente.setActivo(true);
+        paciente.setFechaBaja(null);
         paciente.setTipoDocumento(buscarTipoDocumento(paciente.getTipoDocumento()));
         validarDuplicados(paciente.getTipoDocumento().getId(),
                 paciente.getDocumento(), paciente.getEmail(), null);
@@ -97,18 +102,33 @@ public class PacienteServiceImpl implements IPacienteService {
         return pacienteRepository.save(pacienteDb);
     }
 
-    // Un paciente activo en una lista de espera no se puede eliminar. Si ya se retiro
-    // (o su cita fue asignada), se elimina junto con su historial de la lista.
+    // Baja logica: el paciente queda inactivo y conserva su historico. Si sigue activo en una
+    // lista de espera no se puede dar de baja.
     @Override
     @Transactional
     public void deleteById(Integer id) {
-        findById(id);
+        Paciente paciente = findById(id);
         if (listaEsperaService.estaActivoEnListaDeEspera(id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "No es posible eliminar al paciente porque está activo en una lista de espera");
         }
-        listaEsperaService.eliminarHistorialDelPaciente(id);
-        pacienteRepository.deleteById(id);
+        paciente.setActivo(false);
+        paciente.setFechaBaja(LocalDateTime.now(reloj));
+        pacienteRepository.save(paciente);
+    }
+
+    @Override
+    @Transactional
+    public Paciente reactivar(Integer id) {
+        Paciente paciente = pacienteRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Paciente no encontrado"));
+        if (paciente.isActivo()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El paciente ya está activo");
+        }
+        paciente.setActivo(true);
+        paciente.setFechaBaja(null);
+        return pacienteRepository.save(paciente);
     }
 
     // Busca el tipo completo en el catalogo a partir del id recibido.
@@ -134,24 +154,29 @@ public class PacienteServiceImpl implements IPacienteService {
         }
     }
 
-    // idActual es null al crear; al editar excluye al propio paciente.
+    // idActual es null al crear; al editar excluye al propio paciente. Los pacientes dados de
+    // baja cuentan: su documento y correo siguen ocupados hasta reactivarlos.
     private void validarDuplicados(Integer tipoDocumentoId, String documento,
                                    String email, Integer idActual) {
-        boolean documentoExiste = idActual == null
-                ? pacienteRepository.existsByTipoDocumento_IdAndDocumento(tipoDocumentoId, documento)
-                : pacienteRepository.existsByTipoDocumento_IdAndDocumentoAndIdNot(
-                tipoDocumentoId, documento, idActual);
-        if (documentoExiste) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Ya existe un paciente con ese tipo y número de documento");
-        }
+        pacienteRepository.findByTipoDocumento_IdAndDocumento(tipoDocumentoId, documento)
+                .filter(existente -> !existente.getId().equals(idActual))
+                .ifPresent(existente -> {
+                    throw conflicto(existente, "tipo y número de documento");
+                });
+        pacienteRepository.findByEmail(email)
+                .filter(existente -> !existente.getId().equals(idActual))
+                .ifPresent(existente -> {
+                    throw conflicto(existente, "email");
+                });
+    }
 
-        boolean emailExiste = idActual == null
-                ? pacienteRepository.existsByEmail(email)
-                : pacienteRepository.existsByEmailAndIdNot(email, idActual);
-        if (emailExiste) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Ya existe un paciente con ese email");
+    private ResponseStatusException conflicto(Paciente existente, String dato) {
+        if (existente.isActivo()) {
+            return new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Ya existe un paciente con ese " + dato);
         }
+        return new ResponseStatusException(HttpStatus.CONFLICT,
+                "Ya existe un paciente dado de baja con ese " + dato
+                        + ". Reactívelo con POST /api/pacientes/" + existente.getId() + "/reactivacion");
     }
 }

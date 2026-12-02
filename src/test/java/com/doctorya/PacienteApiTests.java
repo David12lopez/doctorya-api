@@ -1,6 +1,7 @@
 package com.doctorya;
 
 import com.doctorya.entity.Especialidad;
+import com.doctorya.entity.Paciente;
 import com.doctorya.entity.TipoDocumento;
 import com.doctorya.repository.EspecialidadRepository;
 import com.doctorya.repository.IPacienteRepository;
@@ -17,6 +18,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -237,7 +239,7 @@ class PacienteApiTests {
     }
 
     @Test
-    void eliminaPacienteQueYaSeRetiroDeLaListaDeEspera() throws Exception {
+    void darDeBajaAPacienteQueSeRetiroDeLaListaConservaSuHistorico() throws Exception {
         Integer id = crear(1, "123456789", "ana@correo.com");
         Long solicitudId = inscribirEnListaDeEspera(id);
         mvc.perform(delete("/api/listas-espera/{id}", solicitudId)).andExpect(status().isOk());
@@ -245,7 +247,95 @@ class PacienteApiTests {
         mvc.perform(delete("/api/pacientes/{id}", id)).andExpect(status().isNoContent());
 
         mvc.perform(get("/api/pacientes/{id}", id)).andExpect(status().isNotFound());
-        org.assertj.core.api.Assertions.assertThat(solicitudes.count()).isZero();
+        Paciente enBaja = pacientes.findById(id).orElseThrow();
+        assertThat(enBaja.isActivo()).isFalse();
+        assertThat(enBaja.getFechaBaja()).isNotNull();
+        assertThat(solicitudes.count()).isEqualTo(1);
+    }
+
+    @Test
+    void elListadoNoIncluyePacientesDadosDeBaja() throws Exception {
+        Integer ana = crear(1, "123456789", "ana@correo.com");
+        crear(1, "987654321", "luis@correo.com");
+        mvc.perform(delete("/api/pacientes/{id}", ana)).andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/pacientes"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].email").value("luis@correo.com"));
+    }
+
+    @Test
+    void darDeBajaDosVecesDevuelve404LaSegundaVez() throws Exception {
+        Integer id = crear(1, "123456789", "ana@correo.com");
+        mvc.perform(delete("/api/pacientes/{id}", id)).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/pacientes/{id}", id)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void reactivaAUnPacienteDadoDeBaja() throws Exception {
+        Integer id = crear(1, "123456789", "ana@correo.com");
+        mvc.perform(delete("/api/pacientes/{id}", id)).andExpect(status().isNoContent());
+
+        mvc.perform(post("/api/pacientes/{id}/reactivacion", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activo").value(true))
+                .andExpect(jsonPath("$.fechaBaja").value(nullValue()));
+
+        mvc.perform(get("/api/pacientes/{id}", id)).andExpect(status().isOk());
+    }
+
+    @Test
+    void reactivarUnPacienteActivoDevuelve409() throws Exception {
+        Integer id = crear(1, "123456789", "ana@correo.com");
+        mvc.perform(post("/api/pacientes/{id}/reactivacion", id))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje").value("El paciente ya está activo"));
+    }
+
+    @Test
+    void reactivarUnPacienteInexistenteDevuelve404() throws Exception {
+        mvc.perform(post("/api/pacientes/999999/reactivacion"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.mensaje").value("Paciente no encontrado"));
+    }
+
+    @Test
+    void registrarConDatosDeUnPacienteDadoDeBajaSugiereReactivarlo() throws Exception {
+        Integer id = crear(1, "123456789", "ana@correo.com");
+        mvc.perform(delete("/api/pacientes/{id}", id)).andExpect(status().isNoContent());
+
+        mvc.perform(post("/api/pacientes").contentType(MediaType.APPLICATION_JSON)
+                        .content(datos(1, "123456789", "otro@correo.com")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje", containsString("dado de baja")))
+                .andExpect(jsonPath("$.mensaje", containsString("/api/pacientes/" + id + "/reactivacion")));
+        mvc.perform(post("/api/pacientes").contentType(MediaType.APPLICATION_JSON)
+                        .content(datos(1, "555555555", "ana@correo.com")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje", containsString("dado de baja")));
+    }
+
+    @Test
+    void noSePuedeInscribirEnListaDeEsperaAUnPacienteDadoDeBaja() throws Exception {
+        Integer id = crear(1, "123456789", "ana@correo.com");
+        mvc.perform(delete("/api/pacientes/{id}", id)).andExpect(status().isNoContent());
+
+        mvc.perform(post("/api/listas-espera").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pacienteId\":%d,\"especialidadId\":1}".formatted(id)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.mensaje").value("Paciente no encontrado"));
+    }
+
+    @Test
+    void elClienteNoPuedeCrearUnPacienteYaDadoDeBaja() throws Exception {
+        String conBaja = datos(1, "123456789", "ana@correo.com")
+                .replace("{", "{\"activo\":false,\"fechaBaja\":\"2026-01-01T00:00:00\",");
+
+        mvc.perform(post("/api/pacientes").contentType(MediaType.APPLICATION_JSON).content(conBaja))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.activo").value(true))
+                .andExpect(jsonPath("$.fechaBaja").value(nullValue()));
     }
 
     @Test
@@ -259,7 +349,7 @@ class PacienteApiTests {
                         "No es posible eliminar al paciente porque está activo en una lista de espera"));
 
         mvc.perform(get("/api/pacientes/{id}", id)).andExpect(status().isOk());
-        org.assertj.core.api.Assertions.assertThat(solicitudes.count()).isEqualTo(1);
+        assertThat(solicitudes.count()).isEqualTo(1);
     }
 
     // Inscribe al paciente en la lista de espera de Medicina general y devuelve el id de la solicitud.

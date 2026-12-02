@@ -240,14 +240,6 @@ public class ListaEsperaService {
         return solicitudRepository.existsByPaciente_IdAndEstadoIn(pacienteId, ACTIVAS);
     }
 
-    // Borra el historial (solicitudes retiradas o asignadas y sus ofertas) de un paciente
-    // que se elimina. Solo debe llamarse cuando el paciente ya no esta activo en la lista.
-    @Transactional
-    public void eliminarHistorialDelPaciente(Integer pacienteId) {
-        ofertaRepository.eliminarPorPaciente(pacienteId);
-        solicitudRepository.eliminarPorPaciente(pacienteId);
-    }
-
     // Ofertas sin respuesta a tiempo: se vencen y el horario pasa al siguiente.
     // La ejecuta automaticamente VencimientoOfertasJob.
     @Transactional
@@ -355,7 +347,7 @@ public class ListaEsperaService {
     }
 
     private Paciente buscarPaciente(Integer id) {
-        return pacienteRepository.findById(id).orElseThrow(() ->
+        return pacienteRepository.findByIdAndActivoTrue(id).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Paciente no encontrado"));
     }
 
