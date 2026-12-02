@@ -1,4 +1,4 @@
-package com.doctorya.acceso.dto;
+package com.doctorya.dto.acceso;
 
 import java.time.LocalDateTime;
 

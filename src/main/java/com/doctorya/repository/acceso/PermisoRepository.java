@@ -1,6 +1,6 @@
-package com.doctorya.acceso.repository;
+package com.doctorya.repository.acceso;
 
-import com.doctorya.acceso.entity.Permiso;
+import com.doctorya.entity.acceso.Permiso;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface PermisoRepository extends JpaRepository<Permiso, Integer> {

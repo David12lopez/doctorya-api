@@ -1,12 +1,12 @@
-package com.doctorya.acceso.controller;
+package com.doctorya.controller.acceso;
 
-import com.doctorya.acceso.dto.AccesoResponse;
-import com.doctorya.acceso.dto.AuditoriaResponse;
-import com.doctorya.acceso.dto.CambiarAccesoRequest;
-import com.doctorya.acceso.dto.CambiarRolRequest;
-import com.doctorya.acceso.dto.PermisoResponse;
-import com.doctorya.acceso.dto.RolResponse;
-import com.doctorya.acceso.service.AccesoService;
+import com.doctorya.dto.acceso.AccesoResponse;
+import com.doctorya.dto.acceso.AuditoriaResponse;
+import com.doctorya.dto.acceso.CambiarAccesoRequest;
+import com.doctorya.dto.acceso.CambiarRolRequest;
+import com.doctorya.dto.acceso.PermisoResponse;
+import com.doctorya.dto.acceso.RolResponse;
+import com.doctorya.service.acceso.AccesoService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;

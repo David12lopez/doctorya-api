@@ -1,6 +1,6 @@
-package com.doctorya.acceso.repository;
+package com.doctorya.repository.acceso;
 
-import com.doctorya.acceso.entity.Rol;
+import com.doctorya.entity.acceso.Rol;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface RolRepository extends JpaRepository<Rol, Integer> {

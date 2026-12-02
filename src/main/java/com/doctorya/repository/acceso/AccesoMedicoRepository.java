@@ -1,6 +1,6 @@
-package com.doctorya.acceso.repository;
+package com.doctorya.repository.acceso;
 
-import com.doctorya.acceso.entity.AccesoMedico;
+import com.doctorya.entity.acceso.AccesoMedico;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface AccesoMedicoRepository extends JpaRepository<AccesoMedico, Long> {
