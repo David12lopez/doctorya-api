@@ -61,13 +61,13 @@ public class ApiExceptionHandler {
                     && sqlException.getErrorCode() == 1062) {
                 return ResponseEntity
                         .status(HttpStatus.CONFLICT)
-                        .body(new ErrorResponse("Médico ya existente"));
+                        .body(new ErrorResponse("Registro ya existente"));
             }
 
             if (causa instanceof SQLException sqlException
                     && sqlException.getErrorCode() == 1451) {
                 return ResponseEntity.status(HttpStatus.CONFLICT)
-                        .body(new ErrorResponse("Médico con registros asociados"));
+                        .body(new ErrorResponse("No es posible eliminar el registro porque tiene información asociada"));
             }
 
             causa = causa.getCause();

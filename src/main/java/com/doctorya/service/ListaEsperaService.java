@@ -244,6 +244,20 @@ public class ListaEsperaService {
         return siguiente == null ? null : convertirOferta(siguiente);
     }
 
+    // Un paciente sigue en la lista mientras espera o tiene un horario ofrecido pendiente de respuesta.
+    @Transactional(readOnly = true)
+    public boolean estaActivoEnListaDeEspera(Integer pacienteId) {
+        return solicitudRepository.existsByPaciente_IdAndEstadoIn(pacienteId, ACTIVAS);
+    }
+
+    // Borra el historial (solicitudes retiradas o asignadas y sus ofertas) de un paciente
+    // que se elimina. Solo debe llamarse cuando el paciente ya no esta activo en la lista.
+    @Transactional
+    public void eliminarHistorialDelPaciente(Integer pacienteId) {
+        ofertaRepository.eliminarPorPaciente(pacienteId);
+        solicitudRepository.eliminarPorPaciente(pacienteId);
+    }
+
     // Ofertas sin respuesta a tiempo: se vencen y el horario pasa al siguiente.
     // La ejecuta automaticamente VencimientoOfertasJob.
     @Transactional
