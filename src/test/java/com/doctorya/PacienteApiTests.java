@@ -1,7 +1,11 @@
 package com.doctorya;
 
+import com.doctorya.entity.Especialidad;
 import com.doctorya.entity.TipoDocumento;
+import com.doctorya.repository.EspecialidadRepository;
 import com.doctorya.repository.IPacienteRepository;
+import com.doctorya.repository.OfertaListaEsperaRepository;
+import com.doctorya.repository.SolicitudListaEsperaRepository;
 import com.doctorya.repository.TipoDocumentoRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,13 +28,22 @@ class PacienteApiTests {
     @Autowired private MockMvc mvc;
     @Autowired private IPacienteRepository pacientes;
     @Autowired private TipoDocumentoRepository tipos;
+    @Autowired private EspecialidadRepository especialidades;
+    @Autowired private SolicitudListaEsperaRepository solicitudes;
+    @Autowired private OfertaListaEsperaRepository ofertas;
 
     // La base H2 de pruebas arranca sin catalogos: se cargan aqui.
     @BeforeEach
     void prepararCatalogos() {
+        ofertas.deleteAll();
+        solicitudes.deleteAll();
         pacientes.deleteAll();
         guardarTipo(1, "Cédula de ciudadanía", "CC");
         guardarTipo(4, "Tarjeta de identidad", "TI");
+        Especialidad especialidad = new Especialidad();
+        especialidad.setId(1);
+        especialidad.setNombre("Medicina general");
+        especialidades.save(especialidad);
     }
 
     private void guardarTipo(int id, String nombre, String sigla) {
@@ -221,5 +234,39 @@ class PacienteApiTests {
         Integer id = crear(1, "123456789", "ana@correo.com");
         mvc.perform(delete("/api/pacientes/{id}", id)).andExpect(status().isNoContent());
         mvc.perform(get("/api/pacientes/{id}", id)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void eliminaPacienteQueYaSeRetiroDeLaListaDeEspera() throws Exception {
+        Integer id = crear(1, "123456789", "ana@correo.com");
+        Long solicitudId = inscribirEnListaDeEspera(id);
+        mvc.perform(delete("/api/listas-espera/{id}", solicitudId)).andExpect(status().isOk());
+
+        mvc.perform(delete("/api/pacientes/{id}", id)).andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/pacientes/{id}", id)).andExpect(status().isNotFound());
+        org.assertj.core.api.Assertions.assertThat(solicitudes.count()).isZero();
+    }
+
+    @Test
+    void noEliminaPacienteActivoEnListaDeEspera() throws Exception {
+        Integer id = crear(1, "123456789", "ana@correo.com");
+        inscribirEnListaDeEspera(id);
+
+        mvc.perform(delete("/api/pacientes/{id}", id))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje").value(
+                        "No es posible eliminar al paciente porque está activo en una lista de espera"));
+
+        mvc.perform(get("/api/pacientes/{id}", id)).andExpect(status().isOk());
+        org.assertj.core.api.Assertions.assertThat(solicitudes.count()).isEqualTo(1);
+    }
+
+    // Inscribe al paciente en la lista de espera de Medicina general y devuelve el id de la solicitud.
+    private Long inscribirEnListaDeEspera(Integer pacienteId) throws Exception {
+        mvc.perform(post("/api/listas-espera").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pacienteId\":%d,\"especialidadId\":1}".formatted(pacienteId)))
+                .andExpect(status().isCreated());
+        return solicitudes.findAll().getFirst().getId();
     }
 }
