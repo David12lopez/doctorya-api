@@ -1,4 +1,4 @@
-name: CI
+name: CI/CD doctorya
 
 # Se ejecuta en cada Pull Request hacia main (y en cada nuevo push a esa rama) y cuando se integran cambios a main.
 on:
