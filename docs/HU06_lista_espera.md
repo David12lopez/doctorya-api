@@ -64,14 +64,9 @@ En `application.properties`:
 ## Base de datos
 
 Tablas nuevas: `especialidades` (con 6 especialidades cargadas), `lista_espera`,
-`horarios_liberados` y `ofertas_lista_espera`. Están al final de `db/init.sql`.
-
-Quien ya tenga el contenedor de MySQL creado debe ejecutar una vez (requiere que ya exista
-la tabla `pacientes` de HU07):
-
-```bash
-docker exec -i nombreContenedor sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < db/migraciones/HU06_lista_espera.sql
-```
+`horarios_liberados` y `ofertas_lista_espera`. Las crea la migración
+`src/main/resources/db/migration/V3__crear_lista_espera.sql`, que Flyway aplica sola al arrancar la API.
+Ver [docs/base-de-datos.md](base-de-datos.md).
 
 ## Pendiente / acuerdos con el equipo
 
