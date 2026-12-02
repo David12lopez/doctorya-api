@@ -9,7 +9,7 @@ import com.doctorya.dto.MensajeResponse;
 import com.doctorya.dto.OfertaResponse;
 import com.doctorya.dto.RechazarOfertaResponse;
 import com.doctorya.dto.SolicitudListaEsperaResponse;
-import com.doctorya.service.ListaEsperaService;
+import com.doctorya.service.IListaEsperaService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -24,7 +24,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ListaEsperaController {
 
-    private final ListaEsperaService listaEsperaService;
+    private final IListaEsperaService listaEsperaService;
 
     // El paciente se inscribe eligiendo especialidad y, si quiere, el medico.
     @PostMapping

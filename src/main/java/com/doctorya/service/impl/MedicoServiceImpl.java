@@ -1,13 +1,14 @@
-package com.doctorya.service;
+package com.doctorya.service.impl;
 
+import com.doctorya.service.IMedicoService;
 import com.doctorya.dto.ActualizarMedicoRequest;
 import com.doctorya.dto.CrearMedicoRequest;
 import com.doctorya.dto.CrearMedicoResponse;
 import com.doctorya.dto.MedicoResponse;
 import com.doctorya.entity.Medico;
-import com.doctorya.repository.MedicoRepository;
-import com.doctorya.repository.PaisTelefonoRepository;
-import com.doctorya.repository.TipoDocumentoRepository;
+import com.doctorya.repository.IMedicoRepository;
+import com.doctorya.repository.IPaisTelefonoRepository;
+import com.doctorya.repository.ITipoDocumentoRepository;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
@@ -20,14 +21,15 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
-public class MedicoService {
+public class MedicoServiceImpl implements IMedicoService {
 
-    private final MedicoRepository medicoRepository;
-    private final TipoDocumentoRepository tipoDocumentoRepository;
-    private final PaisTelefonoRepository paisTelefonoRepository;
+    private final IMedicoRepository medicoRepository;
+    private final ITipoDocumentoRepository tipoDocumentoRepository;
+    private final IPaisTelefonoRepository paisTelefonoRepository;
     private final Validator validator;
 
     @Transactional
+    @Override
     public CrearMedicoResponse crear(CrearMedicoRequest request) {
         Medico medico = new Medico();
         asignarDatos(medico, request);
@@ -37,18 +39,21 @@ public class MedicoService {
     }
 
     @Transactional(readOnly = true)
+    @Override
     public List<MedicoResponse> listar() {
         return medicoRepository.findAll(Sort.by("id")).stream()
                 .map(this::convertirRespuesta).toList();
     }
 
     @Transactional(readOnly = true)
+    @Override
     public MedicoResponse consultarPorId(Long id) {
         return convertirRespuesta(buscarMedico(id));
     }
 
     // PUT reemplaza los datos editables. La formacion puede quedar sin informacion.
     @Transactional
+    @Override
     public MedicoResponse actualizar(Long id, CrearMedicoRequest request) {
         Medico medico = buscarMedico(id);
         asignarDatos(medico, request);
@@ -56,6 +61,7 @@ public class MedicoService {
     }
 
     @Transactional
+    @Override
     public MedicoResponse actualizarParcial(Long id, ActualizarMedicoRequest cambios) {
         Medico medico = buscarMedico(id);
         CrearMedicoRequest datos = new CrearMedicoRequest();
@@ -77,6 +83,7 @@ public class MedicoService {
     }
 
     @Transactional
+    @Override
     public void eliminar(Long id) {
         Medico medico = buscarMedico(id);
         medicoRepository.delete(medico);

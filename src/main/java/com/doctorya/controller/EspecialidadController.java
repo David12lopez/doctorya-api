@@ -1,7 +1,7 @@
 package com.doctorya.controller;
 
 import com.doctorya.dto.EspecialidadResponse;
-import com.doctorya.service.ListaEsperaService;
+import com.doctorya.service.IListaEsperaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,7 +16,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class EspecialidadController {
 
-    private final ListaEsperaService listaEsperaService;
+    private final IListaEsperaService listaEsperaService;
 
     @GetMapping
     public ResponseEntity<List<EspecialidadResponse>> listar() {

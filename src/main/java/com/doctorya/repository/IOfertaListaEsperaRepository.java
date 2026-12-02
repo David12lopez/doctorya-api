@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
-public interface OfertaListaEsperaRepository extends JpaRepository<OfertaListaEspera, Long> {
+public interface IOfertaListaEsperaRepository extends JpaRepository<OfertaListaEspera, Long> {
 
     // Ofertas sin respuesta cuyo plazo ya termino (criterio 9).
     List<OfertaListaEspera> findByEstadoAndFechaLimiteBefore(EstadoOferta estado, LocalDateTime fecha);

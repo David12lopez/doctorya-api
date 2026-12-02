@@ -3,11 +3,11 @@ package com.doctorya;
 import com.doctorya.entity.Especialidad;
 import com.doctorya.entity.Paciente;
 import com.doctorya.entity.TipoDocumento;
-import com.doctorya.repository.EspecialidadRepository;
+import com.doctorya.repository.IEspecialidadRepository;
 import com.doctorya.repository.IPacienteRepository;
-import com.doctorya.repository.OfertaListaEsperaRepository;
-import com.doctorya.repository.SolicitudListaEsperaRepository;
-import com.doctorya.repository.TipoDocumentoRepository;
+import com.doctorya.repository.IOfertaListaEsperaRepository;
+import com.doctorya.repository.ISolicitudListaEsperaRepository;
+import com.doctorya.repository.ITipoDocumentoRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -29,10 +29,10 @@ class PacienteApiTests {
 
     @Autowired private MockMvc mvc;
     @Autowired private IPacienteRepository pacientes;
-    @Autowired private TipoDocumentoRepository tipos;
-    @Autowired private EspecialidadRepository especialidades;
-    @Autowired private SolicitudListaEsperaRepository solicitudes;
-    @Autowired private OfertaListaEsperaRepository ofertas;
+    @Autowired private ITipoDocumentoRepository tipos;
+    @Autowired private IEspecialidadRepository especialidades;
+    @Autowired private ISolicitudListaEsperaRepository solicitudes;
+    @Autowired private IOfertaListaEsperaRepository ofertas;
 
     // La base H2 de pruebas arranca sin catalogos: se cargan aqui.
     @BeforeEach
