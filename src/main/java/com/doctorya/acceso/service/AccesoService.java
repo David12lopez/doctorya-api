@@ -1,0 +1,190 @@
+package com.doctorya.acceso.service;
+
+import com.doctorya.acceso.dto.AccesoResponse;
+import com.doctorya.acceso.dto.AuditoriaResponse;
+import com.doctorya.acceso.dto.PermisoResponse;
+import com.doctorya.acceso.dto.RolResponse;
+import com.doctorya.acceso.entity.AccesoMedico;
+import com.doctorya.acceso.entity.AuditoriaPermisos;
+import com.doctorya.acceso.entity.Permiso;
+import com.doctorya.acceso.entity.Rol;
+import com.doctorya.acceso.repository.AccesoMedicoRepository;
+import com.doctorya.acceso.repository.AuditoriaPermisosRepository;
+import com.doctorya.acceso.repository.PermisoRepository;
+import com.doctorya.acceso.repository.RolRepository;
+import com.doctorya.repository.MedicoRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+// HU12: asignacion de roles, activacion de accesos e historial de cambios.
+@Service
+@RequiredArgsConstructor
+public class AccesoService {
+
+    public static final String ROL_ADMINISTRADOR = "ADMINISTRADOR";
+
+    private final RolRepository rolRepository;
+    private final PermisoRepository permisoRepository;
+    private final AccesoMedicoRepository accesoRepository;
+    private final AuditoriaPermisosRepository auditoriaRepository;
+    private final MedicoRepository medicoRepository;
+
+    @Transactional(readOnly = true)
+    public List<RolResponse> listarRoles() {
+        return rolRepository.findAll(Sort.by("id")).stream().map(this::convertirRol).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<PermisoResponse> listarPermisos() {
+        return permisoRepository.findAll(Sort.by("id")).stream()
+                .map(p -> new PermisoResponse(p.getId(), p.getCodigo(), p.getDescripcion()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public AccesoResponse consultarAcceso(Long medicoId) {
+        verificarMedico(medicoId);
+        return accesoRepository.findById(medicoId)
+                .map(this::convertirAcceso)
+                .orElse(new AccesoResponse(medicoId, null, false, List.of()));
+    }
+
+    // Asigna o cambia el rol. Devuelve el mensaje de confirmacion.
+    @Transactional
+    public String cambiarRol(Long medicoId, Integer rolId, Long administradorId) {
+        verificarMedico(medicoId);
+        Rol nuevo = rolRepository.findById(rolId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Rol no encontrado"));
+        Optional<AccesoMedico> existente = accesoRepository.findById(medicoId);
+
+        // Cuando todavia no hay administradores, el primero se puede asignar sin identificar a nadie.
+        boolean primerAdministrador = administradorId == null
+                && esAdministrador(nuevo)
+                && accesoRepository.countByRol_NombreAndActivoTrue(ROL_ADMINISTRADOR) == 0;
+        if (!primerAdministrador) {
+            verificarAdministrador(administradorId);
+        }
+
+        String anterior = existente.map(a -> a.getRol().getNombre()).orElse(null);
+        if (anterior != null && anterior.equals(nuevo.getNombre())) {
+            return "Permisos actualizados";
+        }
+
+        if (existente.isPresent() && existente.get().isActivo()
+                && esAdministrador(existente.get().getRol()) && !esAdministrador(nuevo)) {
+            exigirOtroAdministradorActivo();
+        }
+
+        AccesoMedico acceso = existente.orElseGet(() -> {
+            AccesoMedico nuevoAcceso = new AccesoMedico();
+            nuevoAcceso.setMedicoId(medicoId);
+            nuevoAcceso.setActivo(true);
+            return nuevoAcceso;
+        });
+        acceso.setRol(nuevo);
+        accesoRepository.saveAndFlush(acceso);
+
+        registrar(administradorId, medicoId, AuditoriaPermisos.TIPO_ROL, anterior, nuevo.getNombre());
+        return "Permisos actualizados";
+    }
+
+    // Activa o desactiva el acceso de un profesional que ya tiene rol.
+    @Transactional
+    public String cambiarAcceso(Long medicoId, boolean activo, Long administradorId) {
+        verificarMedico(medicoId);
+        verificarAdministrador(administradorId);
+        AccesoMedico acceso = accesoRepository.findById(medicoId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.CONFLICT, "El profesional no tiene un rol asignado"));
+
+        String mensaje = activo ? "Acceso activado" : "Acceso desactivado";
+        if (acceso.isActivo() == activo) {
+            return mensaje;
+        }
+        if (!activo && esAdministrador(acceso.getRol())) {
+            exigirOtroAdministradorActivo();
+        }
+
+        acceso.setActivo(activo);
+        accesoRepository.saveAndFlush(acceso);
+
+        registrar(administradorId, medicoId, AuditoriaPermisos.TIPO_ACCESO,
+                activo ? "INACTIVO" : "ACTIVO", activo ? "ACTIVO" : "INACTIVO");
+        return mensaje;
+    }
+
+    @Transactional(readOnly = true)
+    public List<AuditoriaResponse> consultarAuditoria(Long medicoId, LocalDate desde, LocalDate hasta) {
+        LocalDateTime inicio = desde == null ? null : desde.atStartOfDay();
+        LocalDateTime fin = hasta == null ? null : hasta.plusDays(1).atStartOfDay();
+        return auditoriaRepository.buscar(medicoId, inicio, fin).stream()
+                .map(a -> new AuditoriaResponse(a.getId(), a.getFecha(), a.getAdministradorId(),
+                        a.getMedicoId(), a.getTipoCambio(), a.getValorAnterior(), a.getValorNuevo()))
+                .toList();
+    }
+
+    private void verificarMedico(Long medicoId) {
+        if (medicoId == null || medicoId <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Datos inválidos");
+        }
+        if (!medicoRepository.existsById(medicoId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Médico no encontrado");
+        }
+    }
+
+    // Provisional: mientras no haya login, el administrador llega en el encabezado X-Administrador-Id.
+    private void verificarAdministrador(Long administradorId) {
+        if (administradorId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Se requiere el identificador del administrador");
+        }
+        if (!accesoRepository.existsByMedicoIdAndRol_NombreAndActivoTrue(administradorId, ROL_ADMINISTRADOR)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Solo un administrador activo puede gestionar permisos");
+        }
+    }
+
+    // El cambio en curso deja de contar al administrador actual; debe quedar al menos otro.
+    private void exigirOtroAdministradorActivo() {
+        if (accesoRepository.countByRol_NombreAndActivoTrue(ROL_ADMINISTRADOR) <= 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Debe existir al menos un administrador activo");
+        }
+    }
+
+    private boolean esAdministrador(Rol rol) {
+        return ROL_ADMINISTRADOR.equals(rol.getNombre());
+    }
+
+    private void registrar(Long administradorId, Long medicoId, String tipo, String anterior, String nuevo) {
+        AuditoriaPermisos registro = new AuditoriaPermisos();
+        registro.setFecha(LocalDateTime.now());
+        registro.setAdministradorId(administradorId);
+        registro.setMedicoId(medicoId);
+        registro.setTipoCambio(tipo);
+        registro.setValorAnterior(anterior);
+        registro.setValorNuevo(nuevo);
+        auditoriaRepository.save(registro);
+    }
+
+    private RolResponse convertirRol(Rol rol) {
+        return new RolResponse(rol.getId(), rol.getNombre(), rol.getDescripcion(), codigos(rol));
+    }
+
+    private AccesoResponse convertirAcceso(AccesoMedico acceso) {
+        List<String> permisos = acceso.isActivo() ? codigos(acceso.getRol()) : List.of();
+        return new AccesoResponse(acceso.getMedicoId(), acceso.getRol().getNombre(), acceso.isActivo(), permisos);
+    }
+
+    private List<String> codigos(Rol rol) {
+        return rol.getPermisos().stream().map(Permiso::getCodigo).sorted().toList();
+    }
+}
