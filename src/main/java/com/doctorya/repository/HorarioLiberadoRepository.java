@@ -1,0 +1,20 @@
+package com.doctorya.repository;
+
+import com.doctorya.entity.EstadoHorario;
+import com.doctorya.entity.HorarioLiberado;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+
+public interface HorarioLiberadoRepository extends JpaRepository<HorarioLiberado, Long> {
+
+    // Evita registrar dos veces el mismo horario de un medico mientras siga vigente.
+    boolean existsByMedico_IdAndFechaHoraAndEstadoIn(Long medicoId, LocalDateTime fechaHora,
+                                                     Collection<EstadoHorario> estados);
+
+    // Horarios libres sin candidatos que podrian servirle a un paciente recien inscrito.
+    List<HorarioLiberado> findByEspecialidad_IdAndEstadoAndFechaHoraAfterOrderByFechaHoraAsc(
+            Integer especialidadId, EstadoHorario estado, LocalDateTime desde);
+}
