@@ -17,6 +17,7 @@ ni hay que ejecutar scripts a mano: todos los equipos terminan con el mismo esqu
 | V1 | `V1__crear_catalogos_y_medicos.sql` | Tipos de documento (CC, CE, PP), países, médicos (HU10) |
 | V2 | `V2__crear_pacientes.sql` | Tipos TI y RC, pacientes (HU07) |
 | V3 | `V3__crear_lista_espera.sql` | Especialidades, lista de espera, horarios liberados, ofertas (HU06) |
+| V4 | `V4__pacientes_baja_logica.sql` | Baja lógica de pacientes: columnas `activo` y `fecha_baja` |
 
 ## Reglas del equipo
 

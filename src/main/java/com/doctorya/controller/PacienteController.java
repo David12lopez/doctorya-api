@@ -42,6 +42,11 @@ public class PacienteController {
         return ResponseEntity.ok(pacienteService.patch(id, paciente));
     }
 
+    @PostMapping("/{id}/reactivacion")
+    public ResponseEntity<Paciente> reactivar(@PathVariable Integer id) {
+        return ResponseEntity.ok(pacienteService.reactivar(id));
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteById(@PathVariable Integer id) {
         pacienteService.deleteById(id);

@@ -2,17 +2,16 @@ package com.doctorya.entity;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
-import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "pacientes")
 @Data
 @NoArgsConstructor
-@AllArgsConstructor
 public class Paciente {
 
     @Id
@@ -58,4 +57,12 @@ public class Paciente {
     @Size(max = 150, message = "La dirección no puede superar 150 caracteres")
     @Column(name = "direccion")
     private String direccion;
+
+    // Baja logica: un paciente dado de baja conserva su historico pero deja de aparecer en el API.
+    // Solo el servicio los modifica; lo que llegue del cliente se ignora.
+    @Column(name = "activo", nullable = false)
+    private boolean activo = true;
+
+    @Column(name = "fecha_baja")
+    private LocalDateTime fechaBaja;
 }

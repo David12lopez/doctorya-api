@@ -4,14 +4,18 @@ import com.doctorya.entity.Paciente;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
+import java.util.Optional;
+
 @Repository
 public interface IPacienteRepository extends JpaRepository<Paciente, Integer> {
 
-    boolean existsByTipoDocumento_IdAndDocumento(Integer tipoDocumentoId, String documento);
+    List<Paciente> findByActivoTrue();
 
-    boolean existsByTipoDocumento_IdAndDocumentoAndIdNot(Integer tipoDocumentoId, String documento, Integer id);
+    Optional<Paciente> findByIdAndActivoTrue(Integer id);
 
-    boolean existsByEmail(String email);
+    // Incluyen a los pacientes dados de baja: la unicidad aplica sobre toda la tabla.
+    Optional<Paciente> findByTipoDocumento_IdAndDocumento(Integer tipoDocumentoId, String documento);
 
-    boolean existsByEmailAndIdNot(String email, Integer id);
+    Optional<Paciente> findByEmail(String email);
 }

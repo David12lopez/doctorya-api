@@ -3,7 +3,6 @@ package com.doctorya.repository;
 import com.doctorya.entity.EstadoSolicitud;
 import com.doctorya.entity.SolicitudListaEspera;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -14,11 +13,6 @@ public interface SolicitudListaEsperaRepository extends JpaRepository<SolicitudL
 
     // Indica si el paciente sigue dentro de alguna lista de espera.
     boolean existsByPaciente_IdAndEstadoIn(Integer pacienteId, Collection<EstadoSolicitud> estados);
-
-    // Borra todo el historial de solicitudes de un paciente (al eliminar al paciente).
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("delete from SolicitudListaEspera s where s.paciente.id = :pacienteId")
-    void eliminarPorPaciente(@Param("pacienteId") Integer pacienteId);
 
     // Solicitudes activas de un paciente, para evitar inscripciones repetidas.
     List<SolicitudListaEspera> findByPaciente_IdAndEstadoIn(Integer pacienteId, Collection<EstadoSolicitud> estados);
