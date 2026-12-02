@@ -6,6 +6,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -13,15 +14,30 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.server.ResponseStatusException;
 
 import java.sql.SQLException;
+import java.util.stream.Collectors;
 
 // Centraliza las respuestas de error de los controladores.
 @Slf4j
 @RestControllerAdvice
 public class ApiExceptionHandler {
 
-    // Atiende campos invalidos, JSON incorrecto e IDs no numericos.
+    // Campos que incumplen las reglas del @Valid: informa que campo fallo.
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResponse> manejarCamposInvalidos(
+            MethodArgumentNotValidException exception
+    ) {
+        String mensaje = exception.getBindingResult().getFieldErrors().stream()
+                .map(FieldError::getDefaultMessage)
+                .sorted()
+                .collect(Collectors.joining("; "));
+
+        return ResponseEntity
+                .badRequest()
+                .body(new ErrorResponse(mensaje.isEmpty() ? "Datos inválidos" : mensaje));
+    }
+
+    // Atiende JSON incorrecto e IDs no numericos.
     @ExceptionHandler({
-            MethodArgumentNotValidException.class,
             HttpMessageNotReadableException.class,
             MethodArgumentTypeMismatchException.class
     })

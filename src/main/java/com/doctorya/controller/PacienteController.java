@@ -7,10 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import com.doctorya.dto.ErrorResponse;
-import org.springframework.web.bind.MethodArgumentNotValidException;
 
-import java.util.stream.Collectors;
 import java.util.List;
 
 @RestController
@@ -49,14 +46,5 @@ public class PacienteController {
     public ResponseEntity<Void> deleteById(@PathVariable Integer id) {
         pacienteService.deleteById(id);
         return ResponseEntity.noContent().build();
-    }
-
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> manejarValidacion(MethodArgumentNotValidException ex) {
-        String mensaje = ex.getBindingResult().getFieldErrors().stream()
-                .map(e -> e.getDefaultMessage())
-                .sorted()
-                .collect(Collectors.joining("; "));
-        return ResponseEntity.badRequest().body(new ErrorResponse(mensaje));
     }
 }
