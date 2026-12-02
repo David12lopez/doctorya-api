@@ -1,6 +1,6 @@
 package com.doctorya.exception;
 
-import com.doctorya.dto.ErrorResponse;
+import com.doctorya.dtos.ErrorResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;

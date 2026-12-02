@@ -17,6 +17,7 @@ ni hay que ejecutar scripts a mano: todos los equipos terminan con el mismo esqu
 | V1 | `V1__crear_catalogos_y_medicos.sql` | Tipos de documento (CC, CE, PP), países, médicos (HU10) |
 | V2 | `V2__crear_pacientes.sql` | Tipos TI y RC, pacientes (HU07) |
 | V3 | `V3__crear_lista_espera.sql` | Especialidades, lista de espera, horarios liberados, ofertas (HU06) |
+| V4 | `V4__pacientes_baja_logica.sql` | Baja lógica de pacientes: columnas `activo` y `fecha_baja` |
 
 ## Reglas del equipo
 
@@ -42,9 +43,8 @@ Si la API detecta una base con tablas pero sin historial de Flyway, no arranca y
 
 ## Verificación automática
 
-El workflow `.github/workflows/base-de-datos.yml` (recomendado por el docente: verificar la integridad de la
-base antes de que alguien aplique cambios) corre en los PRs que tocan migraciones, entidades o la configuración
-de la base. Levanta un MySQL limpio, arranca la API para que Flyway aplique todas las migraciones y Hibernate
+El job `base-de-datos` del pipeline (`.github/workflows/cicd.yml`; lo recomendó el docente: verificar la integridad de la
+base antes de que alguien aplique cambios) corre en cada PR y en cada push a `main`, después de las pruebas. Levanta un MySQL limpio, arranca la API para que Flyway aplique todas las migraciones y Hibernate
 valide el esquema, comprueba que todas quedaron aplicadas sin fallos y vuelve a arrancar la API para confirmar
 que las migraciones no se repiten ni fallan.
 

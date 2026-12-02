@@ -1,10 +1,10 @@
 package com.doctorya;
 
-import com.doctorya.entity.PaisTelefono;
-import com.doctorya.entity.TipoDocumento;
-import com.doctorya.repository.MedicoRepository;
-import com.doctorya.repository.PaisTelefonoRepository;
-import com.doctorya.repository.TipoDocumentoRepository;
+import com.doctorya.entities.PaisTelefono;
+import com.doctorya.entities.TipoDocumento;
+import com.doctorya.repositories.IMedicoRepository;
+import com.doctorya.repositories.IPaisTelefonoRepository;
+import com.doctorya.repositories.ITipoDocumentoRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,9 +24,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class MedicoApiTests {
 
     @Autowired private MockMvc mvc;
-    @Autowired private MedicoRepository medicos;
-    @Autowired private TipoDocumentoRepository tipos;
-    @Autowired private PaisTelefonoRepository paises;
+    @Autowired private IMedicoRepository medicos;
+    @Autowired private ITipoDocumentoRepository tipos;
+    @Autowired private IPaisTelefonoRepository paises;
 
     @BeforeEach
     void prepararCatalogos() {

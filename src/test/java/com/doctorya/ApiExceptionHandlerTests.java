@@ -1,6 +1,6 @@
 package com.doctorya;
 
-import com.doctorya.dto.ErrorResponse;
+import com.doctorya.dtos.ErrorResponse;
 import com.doctorya.exception.ApiExceptionHandler;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
