@@ -1,0 +1,253 @@
+{
+  "info": {
+    "name": "DoctorYa - HU06 Lista de espera",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8081"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Listar especialidades",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/especialidades",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "especialidades"
+          ]
+        },
+        "description": "Criterio 2: catálogo para elegir especialidad."
+      }
+    },
+    {
+      "name": "2. Inscribir paciente con médico",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/listas-espera",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "listas-espera"
+          ]
+        },
+        "description": "Criterios 1-3. medicoId es opcional.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"pacienteId\": 1,\n  \"especialidadId\": 1,\n  \"medicoId\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "3. Inscribir paciente (cualquier médico)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/listas-espera",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "listas-espera"
+          ]
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"pacienteId\": 2,\n  \"especialidadId\": 1,\n  \"medicoId\": null\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "4. Ver lista de espera por especialidad",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/listas-espera?especialidadId=1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "listas-espera"
+          ],
+          "query": [
+            {
+              "key": "especialidadId",
+              "value": "1"
+            }
+          ]
+        },
+        "description": "Criterio 4: orden de registro con posición."
+      }
+    },
+    {
+      "name": "5. Consultar una solicitud",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/listas-espera/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "listas-espera",
+            "1"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "6. Registrar horario liberado",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/listas-espera/horarios-liberados",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "listas-espera",
+            "horarios-liberados"
+          ]
+        },
+        "description": "Criterios 5-7: se ofrece al primer paciente que sirve y se le notifica. Use una fecha futura.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"medicoId\": 1,\n  \"especialidadId\": 1,\n  \"fechaHora\": \"2026-12-20T09:00:00\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "7. Consultar oferta",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/listas-espera/ofertas/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "listas-espera",
+            "ofertas",
+            "1"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "8. Aceptar oferta",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/listas-espera/ofertas/1/aceptar",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "listas-espera",
+            "ofertas",
+            "1",
+            "aceptar"
+          ]
+        },
+        "description": "Criterios 8 y 10."
+      }
+    },
+    {
+      "name": "9. Rechazar oferta",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/listas-espera/ofertas/1/rechazar",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "listas-espera",
+            "ofertas",
+            "1",
+            "rechazar"
+          ]
+        },
+        "description": "Criterios 8 y 9: pasa al siguiente paciente."
+      }
+    },
+    {
+      "name": "10. Retirarse de la lista",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/listas-espera/2",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "listas-espera",
+            "2"
+          ]
+        },
+        "description": ""
+      }
+    }
+  ]
+}
