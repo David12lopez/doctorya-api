@@ -1,12 +1,12 @@
-package com.doctorya.controller.acceso;
+package com.doctorya.controllers.acceso;
 
-import com.doctorya.dto.acceso.AccesoResponse;
-import com.doctorya.dto.acceso.AuditoriaResponse;
-import com.doctorya.dto.acceso.CambiarAccesoRequest;
-import com.doctorya.dto.acceso.CambiarRolRequest;
-import com.doctorya.dto.acceso.PermisoResponse;
-import com.doctorya.dto.acceso.RolResponse;
-import com.doctorya.service.acceso.AccesoService;
+import com.doctorya.dtos.acceso.AccesoResponse;
+import com.doctorya.dtos.acceso.AuditoriaResponse;
+import com.doctorya.dtos.acceso.CambiarAccesoRequest;
+import com.doctorya.dtos.acceso.CambiarRolRequest;
+import com.doctorya.dtos.acceso.PermisoResponse;
+import com.doctorya.dtos.acceso.RolResponse;
+import com.doctorya.services.acceso.IAccesoService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -32,7 +32,7 @@ public class AccesoController {
     // Provisional hasta que exista autenticacion: identifica al administrador que hace el cambio.
     private static final String ENCABEZADO_ADMINISTRADOR = "X-Administrador-Id";
 
-    private final AccesoService accesoService;
+    private final IAccesoService accesoService;
 
     @GetMapping("/roles")
     public ResponseEntity<List<RolResponse>> listarRoles() {

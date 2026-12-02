@@ -1,4 +1,4 @@
-package com.doctorya.dto.acceso;
+package com.doctorya.dtos.acceso;
 
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;

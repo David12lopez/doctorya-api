@@ -1,18 +1,19 @@
-package com.doctorya.service.acceso;
+package com.doctorya.services.acceso.impl;
 
-import com.doctorya.dto.acceso.AccesoResponse;
-import com.doctorya.dto.acceso.AuditoriaResponse;
-import com.doctorya.dto.acceso.PermisoResponse;
-import com.doctorya.dto.acceso.RolResponse;
-import com.doctorya.entity.acceso.AccesoMedico;
-import com.doctorya.entity.acceso.AuditoriaPermisos;
-import com.doctorya.entity.acceso.Permiso;
-import com.doctorya.entity.acceso.Rol;
-import com.doctorya.repository.acceso.AccesoMedicoRepository;
-import com.doctorya.repository.acceso.AuditoriaPermisosRepository;
-import com.doctorya.repository.acceso.PermisoRepository;
-import com.doctorya.repository.acceso.RolRepository;
-import com.doctorya.repository.MedicoRepository;
+import com.doctorya.services.acceso.IAccesoService;
+import com.doctorya.dtos.acceso.AccesoResponse;
+import com.doctorya.dtos.acceso.AuditoriaResponse;
+import com.doctorya.dtos.acceso.PermisoResponse;
+import com.doctorya.dtos.acceso.RolResponse;
+import com.doctorya.entities.acceso.AccesoMedico;
+import com.doctorya.entities.acceso.AuditoriaPermisos;
+import com.doctorya.entities.acceso.Permiso;
+import com.doctorya.entities.acceso.Rol;
+import com.doctorya.repositories.acceso.IAccesoMedicoRepository;
+import com.doctorya.repositories.acceso.IAuditoriaPermisosRepository;
+import com.doctorya.repositories.acceso.IPermisoRepository;
+import com.doctorya.repositories.acceso.IRolRepository;
+import com.doctorya.repositories.IMedicoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -28,22 +29,22 @@ import java.util.Optional;
 // HU12: asignacion de roles, activacion de accesos e historial de cambios.
 @Service
 @RequiredArgsConstructor
-public class AccesoService {
+public class AccesoServiceImpl implements IAccesoService {
 
-    public static final String ROL_ADMINISTRADOR = "ADMINISTRADOR";
-
-    private final RolRepository rolRepository;
-    private final PermisoRepository permisoRepository;
-    private final AccesoMedicoRepository accesoRepository;
-    private final AuditoriaPermisosRepository auditoriaRepository;
-    private final MedicoRepository medicoRepository;
+    private final IRolRepository rolRepository;
+    private final IPermisoRepository permisoRepository;
+    private final IAccesoMedicoRepository accesoRepository;
+    private final IAuditoriaPermisosRepository auditoriaRepository;
+    private final IMedicoRepository medicoRepository;
 
     @Transactional(readOnly = true)
+    @Override
     public List<RolResponse> listarRoles() {
         return rolRepository.findAll(Sort.by("id")).stream().map(this::convertirRol).toList();
     }
 
     @Transactional(readOnly = true)
+    @Override
     public List<PermisoResponse> listarPermisos() {
         return permisoRepository.findAll(Sort.by("id")).stream()
                 .map(p -> new PermisoResponse(p.getId(), p.getCodigo(), p.getDescripcion()))
@@ -51,6 +52,7 @@ public class AccesoService {
     }
 
     @Transactional(readOnly = true)
+    @Override
     public AccesoResponse consultarAcceso(Long medicoId) {
         verificarMedico(medicoId);
         return accesoRepository.findById(medicoId)
@@ -60,6 +62,7 @@ public class AccesoService {
 
     // Asigna o cambia el rol. Devuelve el mensaje de confirmacion.
     @Transactional
+    @Override
     public String cambiarRol(Long medicoId, Integer rolId, Long administradorId) {
         verificarMedico(medicoId);
         Rol nuevo = rolRepository.findById(rolId).orElseThrow(() ->
@@ -99,6 +102,7 @@ public class AccesoService {
 
     // Activa o desactiva el acceso de un profesional que ya tiene rol.
     @Transactional
+    @Override
     public String cambiarAcceso(Long medicoId, boolean activo, Long administradorId) {
         verificarMedico(medicoId);
         verificarAdministrador(administradorId);
@@ -122,6 +126,7 @@ public class AccesoService {
     }
 
     @Transactional(readOnly = true)
+    @Override
     public List<AuditoriaResponse> consultarAuditoria(Long medicoId, LocalDate desde, LocalDate hasta) {
         LocalDateTime inicio = desde == null ? null : desde.atStartOfDay();
         LocalDateTime fin = hasta == null ? null : hasta.plusDays(1).atStartOfDay();

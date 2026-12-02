@@ -1,17 +1,17 @@
 package com.doctorya.acceso;
 
-import com.doctorya.entity.acceso.Permiso;
-import com.doctorya.entity.acceso.Rol;
-import com.doctorya.repository.acceso.AccesoMedicoRepository;
-import com.doctorya.repository.acceso.AuditoriaPermisosRepository;
-import com.doctorya.repository.acceso.PermisoRepository;
-import com.doctorya.repository.acceso.RolRepository;
-import com.doctorya.entity.Medico;
-import com.doctorya.entity.PaisTelefono;
-import com.doctorya.entity.TipoDocumento;
-import com.doctorya.repository.MedicoRepository;
-import com.doctorya.repository.PaisTelefonoRepository;
-import com.doctorya.repository.TipoDocumentoRepository;
+import com.doctorya.entities.acceso.Permiso;
+import com.doctorya.entities.acceso.Rol;
+import com.doctorya.repositories.acceso.IAccesoMedicoRepository;
+import com.doctorya.repositories.acceso.IAuditoriaPermisosRepository;
+import com.doctorya.repositories.acceso.IPermisoRepository;
+import com.doctorya.repositories.acceso.IRolRepository;
+import com.doctorya.entities.Medico;
+import com.doctorya.entities.PaisTelefono;
+import com.doctorya.entities.TipoDocumento;
+import com.doctorya.repositories.IMedicoRepository;
+import com.doctorya.repositories.IPaisTelefonoRepository;
+import com.doctorya.repositories.ITipoDocumentoRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,13 +49,13 @@ class AccesoApiTests {
     private static final String ENCABEZADO = "X-Administrador-Id";
 
     @Autowired private MockMvc mvc;
-    @Autowired private MedicoRepository medicos;
-    @Autowired private TipoDocumentoRepository tipos;
-    @Autowired private PaisTelefonoRepository paises;
-    @Autowired private RolRepository roles;
-    @Autowired private PermisoRepository permisos;
-    @Autowired private AccesoMedicoRepository accesos;
-    @Autowired private AuditoriaPermisosRepository auditoria;
+    @Autowired private IMedicoRepository medicos;
+    @Autowired private ITipoDocumentoRepository tipos;
+    @Autowired private IPaisTelefonoRepository paises;
+    @Autowired private IRolRepository roles;
+    @Autowired private IPermisoRepository permisos;
+    @Autowired private IAccesoMedicoRepository accesos;
+    @Autowired private IAuditoriaPermisosRepository auditoria;
 
     private final List<Long> medicosCreados = new ArrayList<>();
     private int contador = 0;

@@ -1,4 +1,4 @@
-package com.doctorya.entity.acceso;
+package com.doctorya.entities.acceso;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

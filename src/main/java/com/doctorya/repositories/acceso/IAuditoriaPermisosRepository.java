@@ -1,6 +1,6 @@
-package com.doctorya.repository.acceso;
+package com.doctorya.repositories.acceso;
 
-import com.doctorya.entity.acceso.AuditoriaPermisos;
+import com.doctorya.entities.acceso.AuditoriaPermisos;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -8,7 +8,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
 import java.util.List;
 
-public interface AuditoriaPermisosRepository extends JpaRepository<AuditoriaPermisos, Long> {
+public interface IAuditoriaPermisosRepository extends JpaRepository<AuditoriaPermisos, Long> {
 
     // Cada filtro es opcional; "hasta" es exclusivo.
     @Query("""
