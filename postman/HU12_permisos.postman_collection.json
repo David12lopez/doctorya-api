@@ -1,0 +1,437 @@
+{
+    "info":  {
+                 "name":  "DoctorYa - HU12 Permisos y accesos",
+                 "schema":  "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+                 "description":  "Orden sugerido: 3 crear médico, 5 primer administrador, 6 asignar rol a otros, 7 y 8 acceso, 9 y 10 historial. Ajuste las variables medicoId, administradorId y rolId."
+             },
+    "variable":  [
+                     {
+                         "key":  "baseUrl",
+                         "value":  "http://localhost:8081"
+                     },
+                     {
+                         "key":  "medicoId",
+                         "value":  "1"
+                     },
+                     {
+                         "key":  "administradorId",
+                         "value":  "1"
+                     },
+                     {
+                         "key":  "rolId",
+                         "value":  "2"
+                     }
+                 ],
+    "item":  [
+                 {
+                     "name":  "1. Listar roles",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+
+                                                ],
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/api/roles",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "api",
+                                                              "roles"
+                                                          ]
+                                             },
+                                     "description":  "Catálogo de roles con sus permisos."
+                                 }
+                 },
+                 {
+                     "name":  "2. Listar permisos",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+
+                                                ],
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/api/permisos",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "api",
+                                                              "permisos"
+                                                          ]
+                                             },
+                                     "description":  "Catálogo cerrado de permisos."
+                                 }
+                 },
+                 {
+                     "name":  "3. Crear médico (preparación)",
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/api/medicos",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "api",
+                                                              "medicos"
+                                                          ]
+                                             },
+                                     "description":  "Crea un profesional para probar. Guarde el id devuelto en la variable medicoId. Cambie documento y registro si ya existen.",
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"nombres\": \"Ana\",\n  \"apellidos\": \"Gomez\",\n  \"tipoDocumentoId\": 1,\n  \"numeroDocumento\": \"10010\",\n  \"correo\": \"ana@ejemplo.com\",\n  \"paisTelefonoId\": 1,\n  \"telefono\": \"3001234567\",\n  \"registroMedico\": \"RM-10010\"\n}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              }
+                                              }
+                                 }
+                 },
+                 {
+                     "name":  "4. Consultar acceso de un médico",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+
+                                                ],
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/api/medicos/{{medicoId}}/acceso",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "api",
+                                                              "medicos",
+                                                              "{{medicoId}}",
+                                                              "acceso"
+                                                          ]
+                                             },
+                                     "description":  "Rol, estado y permisos efectivos. Sin rol asignado: rol null, activo false y permisos vacíos. 404 si el médico no existe."
+                                 }
+                 },
+                 {
+                     "name":  "5. Asignar el primer administrador (sin encabezado)",
+                     "request":  {
+                                     "method":  "PUT",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/api/medicos/{{medicoId}}/rol",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "api",
+                                                              "medicos",
+                                                              "{{medicoId}}",
+                                                              "rol"
+                                                          ]
+                                             },
+                                     "description":  "Solo funciona mientras NO exista ningún administrador activo y el rol es ADMINISTRADOR (rolId 1). Registra el cambio con administrador vacío. 200 Permisos actualizados.",
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\"rolId\": 1}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              }
+                                              }
+                                 }
+                 },
+                 {
+                     "name":  "6. Asignar o cambiar rol (con administrador)",
+                     "request":  {
+                                     "method":  "PUT",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "X-Administrador-Id",
+                                                        "value":  "{{administradorId}}"
+                                                    }
+                                                ],
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/api/medicos/{{medicoId}}/rol",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "api",
+                                                              "medicos",
+                                                              "{{medicoId}}",
+                                                              "rol"
+                                                          ]
+                                             },
+                                     "description":  "Criterios 1, 2, 3 y 5. rolId: 1 ADMINISTRADOR, 2 MEDICO, 3 RECEPCION. Requiere X-Administrador-Id de un administrador activo. 200 Permisos actualizados; 400 sin encabezado; 403 si no es administrador; 404 rol o médico inexistente; 409 si deja la plataforma sin administrador activo.",
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\"rolId\": {{rolId}}}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              }
+                                              }
+                                 }
+                 },
+                 {
+                     "name":  "7. Desactivar acceso",
+                     "request":  {
+                                     "method":  "PATCH",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "X-Administrador-Id",
+                                                        "value":  "{{administradorId}}"
+                                                    }
+                                                ],
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/api/medicos/{{medicoId}}/acceso",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "api",
+                                                              "medicos",
+                                                              "{{medicoId}}",
+                                                              "acceso"
+                                                          ]
+                                             },
+                                     "description":  "Criterio 6. 200 Acceso desactivado; sus permisos efectivos quedan vacíos. 409 si no tiene rol asignado o si es el único administrador activo.",
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\"activo\": false}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              }
+                                              }
+                                 }
+                 },
+                 {
+                     "name":  "8. Activar acceso",
+                     "request":  {
+                                     "method":  "PATCH",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "X-Administrador-Id",
+                                                        "value":  "{{administradorId}}"
+                                                    }
+                                                ],
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/api/medicos/{{medicoId}}/acceso",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "api",
+                                                              "medicos",
+                                                              "{{medicoId}}",
+                                                              "acceso"
+                                                          ]
+                                             },
+                                     "description":  "Criterio 6. 200 Acceso activado.",
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\"activo\": true}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              }
+                                              }
+                                 }
+                 },
+                 {
+                     "name":  "9. Historial de un médico",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+
+                                                ],
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/api/auditoria/permisos?medicoId={{medicoId}}",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "api",
+                                                              "auditoria",
+                                                              "permisos"
+                                                          ],
+                                                 "query":  [
+                                                               {
+                                                                   "key":  "medicoId",
+                                                                   "value":  "{{medicoId}}"
+                                                               }
+                                                           ]
+                                             },
+                                     "description":  "Criterio 9. Cambios de rol y de acceso con fecha, administrador, valor anterior y valor nuevo. Más recientes primero."
+                                 }
+                 },
+                 {
+                     "name":  "10. Historial por rango de fechas",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+
+                                                ],
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/api/auditoria/permisos?desde=2026-12-01\u0026hasta=2026-12-31",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "api",
+                                                              "auditoria",
+                                                              "permisos"
+                                                          ],
+                                                 "query":  [
+                                                               {
+                                                                   "key":  "desde",
+                                                                   "value":  "2026-12-01"
+                                                               },
+                                                               {
+                                                                   "key":  "hasta",
+                                                                   "value":  "2026-12-31"
+                                                               }
+                                                           ]
+                                             },
+                                     "description":  "Filtros opcionales medicoId, desde y hasta (formato AAAA-MM-DD, ambos inclusive)."
+                                 }
+                 },
+                 {
+                     "name":  "11. ERROR: cambiar rol sin administrador",
+                     "request":  {
+                                     "method":  "PUT",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/api/medicos/{{medicoId}}/rol",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "api",
+                                                              "medicos",
+                                                              "{{medicoId}}",
+                                                              "rol"
+                                                          ]
+                                             },
+                                     "description":  "Esperado 400: Se requiere el identificador del administrador (si ya existe un administrador).",
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\"rolId\": 2}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              }
+                                              }
+                                 }
+                 },
+                 {
+                     "name":  "12. ERROR: rol inexistente",
+                     "request":  {
+                                     "method":  "PUT",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "X-Administrador-Id",
+                                                        "value":  "{{administradorId}}"
+                                                    }
+                                                ],
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/api/medicos/{{medicoId}}/rol",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "api",
+                                                              "medicos",
+                                                              "{{medicoId}}",
+                                                              "rol"
+                                                          ]
+                                             },
+                                     "description":  "Esperado 404: Rol no encontrado.",
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\"rolId\": 99}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              }
+                                              }
+                                 }
+                 },
+                 {
+                     "name":  "13. ERROR: cuerpo inválido",
+                     "request":  {
+                                     "method":  "PUT",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "X-Administrador-Id",
+                                                        "value":  "{{administradorId}}"
+                                                    }
+                                                ],
+                                     "url":  {
+                                                 "raw":  "{{baseUrl}}/api/medicos/{{medicoId}}/rol",
+                                                 "host":  [
+                                                              "{{baseUrl}}"
+                                                          ],
+                                                 "path":  [
+                                                              "api",
+                                                              "medicos",
+                                                              "{{medicoId}}",
+                                                              "rol"
+                                                          ]
+                                             },
+                                     "description":  "Esperado 400: Datos inválidos.",
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              }
+                                              }
+                                 }
+                 }
+             ]
+}
