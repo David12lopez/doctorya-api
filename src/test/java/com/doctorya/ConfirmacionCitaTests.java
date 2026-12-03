@@ -4,6 +4,7 @@ import com.doctorya.dtos.ConfirmacionCita;
 import com.doctorya.services.IConfirmacionCitaService;
 import com.doctorya.services.PlantillaConfirmacion;
 import com.doctorya.services.impl.ConfirmacionCitaServiceImpl;
+import com.doctorya.services.impl.CorreoServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -31,7 +32,8 @@ class ConfirmacionCitaTests {
         sender = mock(JavaMailSender.class);
         ObjectProvider<JavaMailSender> proveedor = mock(ObjectProvider.class);
         when(proveedor.getIfAvailable()).thenReturn(sender);
-        servicio = new ConfirmacionCitaServiceImpl(proveedor, plantilla, "no-responder@doctorya.com");
+        servicio = new ConfirmacionCitaServiceImpl(
+                new CorreoServiceImpl(proveedor, "no-responder@doctorya.com"), plantilla);
     }
 
     private ConfirmacionCita cita(String correo, String telefono) {
@@ -84,8 +86,8 @@ class ConfirmacionCitaTests {
     void sinServidorDeCorreoLaConfirmacionQuedaSimulada() {
         ObjectProvider<JavaMailSender> sinServidor = mock(ObjectProvider.class);
         when(sinServidor.getIfAvailable()).thenReturn(null);
-        ConfirmacionCitaServiceImpl local =
-                new ConfirmacionCitaServiceImpl(sinServidor, plantilla, "no-responder@doctorya.com");
+        ConfirmacionCitaServiceImpl local = new ConfirmacionCitaServiceImpl(
+                new CorreoServiceImpl(sinServidor, "no-responder@doctorya.com"), plantilla);
 
         assertEquals(IConfirmacionCitaService.SIMULADO,
                 local.enviarCorreo(cita("ana@correo.com", "3001234567")));

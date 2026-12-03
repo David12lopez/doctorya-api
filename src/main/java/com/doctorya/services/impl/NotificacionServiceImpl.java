@@ -5,10 +5,8 @@ import com.doctorya.entities.HorarioLiberado;
 import com.doctorya.entities.OfertaListaEspera;
 import com.doctorya.entities.Paciente;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.ObjectProvider;
+import com.doctorya.services.ICorreoService;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 
 import java.time.format.DateTimeFormatter;
@@ -23,21 +21,18 @@ public class NotificacionServiceImpl implements INotificacionService {
     private static final DateTimeFormatter FORMATO =
             DateTimeFormatter.ofPattern("dd/MM/yyyy 'a las' HH:mm");
 
-    private final ObjectProvider<JavaMailSender> mailSender;
+    private final ICorreoService correoService;
     private final String urlBase;
-    private final String remitente;
 
-    public NotificacionServiceImpl(ObjectProvider<JavaMailSender> mailSender,
-                               @Value("${listaespera.url-base:http://localhost:8081}") String urlBase,
-                               @Value("${listaespera.correo-remitente:no-responder@doctorya.com}") String remitente) {
-        this.mailSender = mailSender;
+    public NotificacionServiceImpl(ICorreoService correoService,
+                               @Value("${listaespera.url-base:http://localhost:8081}") String urlBase) {
+        this.correoService = correoService;
         this.urlBase = urlBase;
-        this.remitente = remitente;
     }
 
     @Override
     public String canalPrevisto() {
-        return mailSender.getIfAvailable() != null ? CANAL_EMAIL : CANAL_SIMULADA;
+        return correoService.estaConfigurado() ? CANAL_EMAIL : CANAL_SIMULADA;
     }
 
     // Devuelve el canal usado para dejarlo registrado en la oferta.
@@ -47,15 +42,9 @@ public class NotificacionServiceImpl implements INotificacionService {
         String asunto = "DoctorYa: hay una cita disponible para usted";
         String cuerpo = construirMensaje(oferta);
 
-        JavaMailSender sender = mailSender.getIfAvailable();
-        if (sender != null) {
+        if (correoService.estaConfigurado()) {
             try {
-                SimpleMailMessage correo = new SimpleMailMessage();
-                correo.setFrom(remitente);
-                correo.setTo(paciente.getEmail());
-                correo.setSubject(asunto);
-                correo.setText(cuerpo);
-                sender.send(correo);
+                correoService.enviar(paciente.getEmail(), asunto, cuerpo);
                 return CANAL_EMAIL;
             } catch (RuntimeException e) {
                 // Un fallo del correo no debe impedir que la oferta quede registrada.

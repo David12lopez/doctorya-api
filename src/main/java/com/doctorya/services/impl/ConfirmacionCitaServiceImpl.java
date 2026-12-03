@@ -4,10 +4,7 @@ import com.doctorya.dtos.ConfirmacionCita;
 import com.doctorya.services.IConfirmacionCitaService;
 import com.doctorya.services.PlantillaConfirmacion;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
+import com.doctorya.services.ICorreoService;
 import org.springframework.stereotype.Service;
 
 // Confirma al paciente que su cita fue agendada (HU03).
@@ -17,16 +14,12 @@ import org.springframework.stereotype.Service;
 @Service
 public class ConfirmacionCitaServiceImpl implements IConfirmacionCitaService {
 
-    private final ObjectProvider<JavaMailSender> mailSender;
+    private final ICorreoService correoService;
     private final PlantillaConfirmacion plantilla;
-    private final String remitente;
 
-    public ConfirmacionCitaServiceImpl(ObjectProvider<JavaMailSender> mailSender,
-                                       PlantillaConfirmacion plantilla,
-                                       @Value("${listaespera.correo-remitente:no-responder@doctorya.com}") String remitente) {
-        this.mailSender = mailSender;
+    public ConfirmacionCitaServiceImpl(ICorreoService correoService, PlantillaConfirmacion plantilla) {
+        this.correoService = correoService;
         this.plantilla = plantilla;
-        this.remitente = remitente;
     }
 
     @Override
@@ -46,19 +39,13 @@ public class ConfirmacionCitaServiceImpl implements IConfirmacionCitaService {
         String asunto = plantilla.asuntoCorreo();
         String cuerpo = plantilla.cuerpoCorreo(datos);
 
-        JavaMailSender sender = mailSender.getIfAvailable();
-        if (sender == null) {
+        if (!correoService.estaConfigurado()) {
             log.info("Confirmacion (correo simulado) para {}:\n{}", datos.correoPaciente(), cuerpo);
             return SIMULADO;
         }
 
         try {
-            SimpleMailMessage correo = new SimpleMailMessage();
-            correo.setFrom(remitente);
-            correo.setTo(datos.correoPaciente());
-            correo.setSubject(asunto);
-            correo.setText(cuerpo);
-            sender.send(correo);
+            correoService.enviar(datos.correoPaciente(), asunto, cuerpo);
             return ENVIADO;
         } catch (RuntimeException e) {
             // Criterio 6: el fallo queda registrado y se puede volver a llamar para reintentar.

@@ -11,11 +11,9 @@ import com.doctorya.services.IEnvioSms;
 import com.doctorya.services.IRecordatorioCitaService;
 import com.doctorya.services.PlantillaRecordatorio;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
+import com.doctorya.services.ICorreoService;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -37,34 +35,31 @@ public class RecordatorioCitaServiceImpl implements IRecordatorioCitaService {
     private final ICitaRepository citaRepository;
     private final IRecordatorioCitaRepository recordatorioRepository;
     private final PlantillaRecordatorio plantilla;
-    private final ObjectProvider<JavaMailSender> mailSender;
+    private final ICorreoService correoService;
     private final IEnvioSms envioSms;
     private final RecordatorioCitaMapper mapper;
     private final Clock reloj;
     private final int horasAnticipacion;
     private final int maxIntentos;
-    private final String remitente;
 
     public RecordatorioCitaServiceImpl(ICitaRepository citaRepository,
                                        IRecordatorioCitaRepository recordatorioRepository,
                                        PlantillaRecordatorio plantilla,
-                                       ObjectProvider<JavaMailSender> mailSender,
+                                       ICorreoService correoService,
                                        IEnvioSms envioSms,
                                        RecordatorioCitaMapper mapper,
                                        Clock reloj,
                                        @Value("${recordatorios.horas-anticipacion:24}") int horasAnticipacion,
-                                       @Value("${recordatorios.max-intentos:3}") int maxIntentos,
-                                       @Value("${recordatorios.correo-remitente:no-responder@doctorya.com}") String remitente) {
+                                       @Value("${recordatorios.max-intentos:3}") int maxIntentos) {
         this.citaRepository = citaRepository;
         this.recordatorioRepository = recordatorioRepository;
         this.plantilla = plantilla;
-        this.mailSender = mailSender;
+        this.correoService = correoService;
         this.envioSms = envioSms;
         this.mapper = mapper;
         this.reloj = reloj;
         this.horasAnticipacion = horasAnticipacion;
         this.maxIntentos = maxIntentos;
-        this.remitente = remitente;
     }
 
     // synchronized: la tarea programada y la ejecucion manual no deben enviar a la vez el mismo
@@ -171,18 +166,12 @@ public class RecordatorioCitaServiceImpl implements IRecordatorioCitaService {
             return new Resultado(EstadoRecordatorio.SIN_CONTACTO, null, cuerpo,
                     "El paciente no tiene correo registrado");
         }
-        JavaMailSender sender = mailSender.getIfAvailable();
-        if (sender == null) {
+        if (!correoService.estaConfigurado()) {
             log.info("Recordatorio (correo simulado) para {}:\n{}", destino, cuerpo);
             return new Resultado(EstadoRecordatorio.SIMULADO, destino, cuerpo, null);
         }
         try {
-            SimpleMailMessage correo = new SimpleMailMessage();
-            correo.setFrom(remitente);
-            correo.setTo(destino);
-            correo.setSubject(plantilla.asuntoCorreo());
-            correo.setText(cuerpo);
-            sender.send(correo);
+            correoService.enviar(destino, plantilla.asuntoCorreo(), cuerpo);
             return new Resultado(EstadoRecordatorio.ENVIADO, destino, cuerpo, null);
         } catch (RuntimeException e) {
             // Criterio 7: el fallo queda en el log y en el registro del recordatorio.
