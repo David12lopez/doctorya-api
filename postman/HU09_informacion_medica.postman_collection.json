@@ -1,0 +1,1276 @@
+{
+  "info": {
+    "name": "DoctorYa - HU09 Información médica",
+    "description": "Pruebas de HU09 - Registrar y consultar información médica de los pacientes. Antes de correrla defina la variable administradorId con el id de un administrador vigente (HU12). Corra la colección completa (Run collection); los datos de prueba se crean en la carpeta 0.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8081"
+    },
+    {
+      "key": "administradorId",
+      "value": "1"
+    },
+    {
+      "key": "unico",
+      "value": ""
+    },
+    {
+      "key": "pacienteId",
+      "value": ""
+    },
+    {
+      "key": "medicoId",
+      "value": ""
+    },
+    {
+      "key": "recepcionId",
+      "value": ""
+    },
+    {
+      "key": "registroId",
+      "value": ""
+    },
+    {
+      "key": "descripcionLarga",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Preparación",
+      "description": "Necesita un administrador vigente: defina la variable administradorId de la colección con el id de uno (HU12).",
+      "item": [
+        {
+          "name": "0.1 Crear paciente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes"
+              ]
+            },
+            "description": "Paciente de la prueba.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"Paciente\",\n  \"apellidos\": \"Postman\",\n  \"tipoDocumento\": { \"id\": 1 },\n  \"documento\": \"{{unico}}\",\n  \"fechaNacimiento\": \"1990-05-20\",\n  \"telefono\": \"3001234567\",\n  \"email\": \"paciente{{unico}}@correo.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('unico', String(Date.now()).slice(-10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('pacienteId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.2 Crear médico con rol MÉDICO",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/medicos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "medicos"
+              ]
+            },
+            "description": "Primero se crea el médico; el siguiente paso le asigna el rol MEDICO, que sí tiene permisos de información médica.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"Prueba\",\n  \"apellidos\": \"Postman\",\n  \"tipoDocumentoId\": 1,\n  \"numeroDocumento\": \"{{unico}}\",\n  \"correo\": \"medico{{unico}}@doctorya.com\",\n  \"paisTelefonoId\": 1,\n  \"telefono\": \"3001234567\",\n  \"registroMedico\": \"RM-{{unico}}\",\n  \"formacion\": \"Creado desde Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('medicoId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.3 Asignar rol MÉDICO",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Administrador-Id",
+                "value": "{{administradorId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/medicos/{{medicoId}}/rol",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "medicos",
+                "{{medicoId}}",
+                "rol"
+              ]
+            },
+            "description": "HU12: requiere el encabezado X-Administrador-Id con un administrador vigente (variable administradorId de la colección).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rolId\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rol asignado', function () { pm.expect([200, 201]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.4 Crear médico con rol RECEPCIÓN",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/medicos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "medicos"
+              ]
+            },
+            "description": "Sirve para probar el rechazo: el rol RECEPCION no accede a información médica.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"Prueba\",\n  \"apellidos\": \"Postman\",\n  \"tipoDocumentoId\": 1,\n  \"numeroDocumento\": \"{{unico}}9\",\n  \"correo\": \"recepcion{{unico}}@doctorya.com\",\n  \"paisTelefonoId\": 1,\n  \"telefono\": \"3001234567\",\n  \"registroMedico\": \"RM-{{unico}}9\",\n  \"formacion\": \"Creado desde Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('recepcionId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.5 Asignar rol RECEPCIÓN",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Administrador-Id",
+                "value": "{{administradorId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/medicos/{{recepcionId}}/rol",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "medicos",
+                "{{recepcionId}}",
+                "rol"
+              ]
+            },
+            "description": "HU12.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rolId\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rol asignado', function () { pm.expect([200, 201]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Registrar información médica (criterios 2, 3, 5 y 10)",
+      "description": "",
+      "item": [
+        {
+          "name": "1.1 Registrar una alergia",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Medico-Id",
+                "value": "{{medicoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/{{pacienteId}}/informacion-medica",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "{{pacienteId}}",
+                "informacion-medica"
+              ]
+            },
+            "description": "Criterios 2 a 5 y 10.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"ALERGIA\",\n  \"descripcion\": \"Penicilina\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Mensaje: Información médica registrada correctamente', function () { pm.expect(pm.response.json().mensaje).to.eql('Información médica registrada correctamente'); });",
+                  "pm.test('Quedó como ALERGIA en versión 1 y vigente', function () { const r = pm.response.json().registro; pm.expect(r.tipo).to.eql('ALERGIA'); pm.expect(r.version).to.eql(1); pm.expect(r.vigente).to.be.true; });",
+                  "pm.test('Guarda fecha y médico responsable', function () { const r = pm.response.json().registro; pm.expect(r.fechaRegistro).to.not.be.empty; pm.expect(r.medico).to.not.be.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.2 Registrar un antecedente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Medico-Id",
+                "value": "{{medicoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/{{pacienteId}}/informacion-medica",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "{{pacienteId}}",
+                "informacion-medica"
+              ]
+            },
+            "description": "Criterio 2.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"ANTECEDENTE\",\n  \"descripcion\": \"Cirugía de apéndice en 2015\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Mensaje: Información médica registrada correctamente', function () { pm.expect(pm.response.json().mensaje).to.eql('Información médica registrada correctamente'); });",
+                  "pm.test('Quedó como ANTECEDENTE en versión 1 y vigente', function () { const r = pm.response.json().registro; pm.expect(r.tipo).to.eql('ANTECEDENTE'); pm.expect(r.version).to.eql(1); pm.expect(r.vigente).to.be.true; });",
+                  "pm.test('Guarda fecha y médico responsable', function () { const r = pm.response.json().registro; pm.expect(r.fechaRegistro).to.not.be.empty; pm.expect(r.medico).to.not.be.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.3 Registrar una enfermedad",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Medico-Id",
+                "value": "{{medicoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/{{pacienteId}}/informacion-medica",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "{{pacienteId}}",
+                "informacion-medica"
+              ]
+            },
+            "description": "Criterio 2.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"ENFERMEDAD\",\n  \"descripcion\": \"Hipertensión leve\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Mensaje: Información médica registrada correctamente', function () { pm.expect(pm.response.json().mensaje).to.eql('Información médica registrada correctamente'); });",
+                  "pm.test('Quedó como ENFERMEDAD en versión 1 y vigente', function () { const r = pm.response.json().registro; pm.expect(r.tipo).to.eql('ENFERMEDAD'); pm.expect(r.version).to.eql(1); pm.expect(r.vigente).to.be.true; });",
+                  "pm.test('Guarda fecha y médico responsable', function () { const r = pm.response.json().registro; pm.expect(r.fechaRegistro).to.not.be.empty; pm.expect(r.medico).to.not.be.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.4 Registrar una observación clínica",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Medico-Id",
+                "value": "{{medicoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/{{pacienteId}}/informacion-medica",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "{{pacienteId}}",
+                "informacion-medica"
+              ]
+            },
+            "description": "Criterio 2.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"OBSERVACION\",\n  \"descripcion\": \"Control en 3 meses\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Mensaje: Información médica registrada correctamente', function () { pm.expect(pm.response.json().mensaje).to.eql('Información médica registrada correctamente'); });",
+                  "pm.test('Quedó como OBSERVACION en versión 1 y vigente', function () { const r = pm.response.json().registro; pm.expect(r.tipo).to.eql('OBSERVACION'); pm.expect(r.version).to.eql(1); pm.expect(r.vigente).to.be.true; });",
+                  "pm.test('Guarda fecha y médico responsable', function () { const r = pm.response.json().registro; pm.expect(r.fechaRegistro).to.not.be.empty; pm.expect(r.medico).to.not.be.empty; });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Validaciones (criterio 6)",
+      "description": "",
+      "item": [
+        {
+          "name": "2.1 Sin campos obligatorios",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Medico-Id",
+                "value": "{{medicoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/{{pacienteId}}/informacion-medica",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "{{pacienteId}}",
+                "informacion-medica"
+              ]
+            },
+            "description": "Criterio 6.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('El mensaje contiene: La descripción es obligatoria', function () { pm.expect(pm.response.json().mensaje).to.include('La descripción es obligatoria'); });",
+                  "pm.test('El mensaje contiene: El tipo de registro es obligatorio', function () { pm.expect(pm.response.json().mensaje).to.include('El tipo de registro es obligatorio'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.2 Descripción de solo espacios",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Medico-Id",
+                "value": "{{medicoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/{{pacienteId}}/informacion-medica",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "{{pacienteId}}",
+                "informacion-medica"
+              ]
+            },
+            "description": "Criterio 6.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"ALERGIA\",\n  \"descripcion\": \"   \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.3 Descripción de más de 1000 caracteres",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Medico-Id",
+                "value": "{{medicoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/{{pacienteId}}/informacion-medica",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "{{pacienteId}}",
+                "informacion-medica"
+              ]
+            },
+            "description": "Criterio 6.",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"tipo\": \"ALERGIA\", \"descripcion\": \"{{descripcionLarga}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('descripcionLarga', 'x'.repeat(1001));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Mensaje: La descripción no puede superar 1000 caracteres', function () { pm.expect(pm.response.json().mensaje).to.eql('La descripción no puede superar 1000 caracteres'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.4 Tipo desconocido",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Medico-Id",
+                "value": "{{medicoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/{{pacienteId}}/informacion-medica",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "{{pacienteId}}",
+                "informacion-medica"
+              ]
+            },
+            "description": "Criterio 6.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"RECETA\",\n  \"descripcion\": \"algo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Mensaje: Datos inválidos', function () { pm.expect(pm.response.json().mensaje).to.eql('Datos inválidos'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.5 Paciente inexistente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Medico-Id",
+                "value": "{{medicoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/99999999/informacion-medica",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "99999999",
+                "informacion-medica"
+              ]
+            },
+            "description": "Criterio 3.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"ALERGIA\",\n  \"descripcion\": \"Polen\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('Mensaje: Paciente no encontrado', function () { pm.expect(pm.response.json().mensaje).to.eql('Paciente no encontrado'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Consultar (criterios 1, 7 y 9)",
+      "description": "",
+      "item": [
+        {
+          "name": "3.1 Consultar la información vigente del paciente",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Medico-Id",
+                "value": "{{medicoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/{{pacienteId}}/informacion-medica",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "{{pacienteId}}",
+                "informacion-medica"
+              ]
+            },
+            "description": "Criterio 1."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Están los 4 registros vigentes', function () { pm.expect(pm.response.json().length).to.eql(4); });",
+                  "pm.collectionVariables.set('registroId', pm.response.json().find(r => r.tipo === 'ENFERMEDAD').id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.2 La información médica no viaja con los datos del paciente",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/{{pacienteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "{{pacienteId}}"
+              ]
+            },
+            "description": "Criterio 9: confidencialidad; solo se ve por la ruta protegida."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('No incluye información médica', function () { const p = pm.response.json(); pm.expect(p).to.not.have.property('informacionMedica'); pm.expect(p).to.not.have.property('alergias'); pm.expect(p).to.not.have.property('registros'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Actualizar y revisar el historial (criterios 4, 5 y 7)",
+      "description": "",
+      "item": [
+        {
+          "name": "4.1 Actualizar la enfermedad",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Medico-Id",
+                "value": "{{medicoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/{{pacienteId}}/informacion-medica/{{registroId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "{{pacienteId}}",
+                "informacion-medica",
+                "{{registroId}}"
+              ]
+            },
+            "description": "Criterio 4: no sobrescribe; crea la versión 2 y conserva la 1.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descripcion\": \"Hipertensión controlada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Mensaje: Información médica actualizada correctamente', function () { pm.expect(pm.response.json().mensaje).to.eql('Información médica actualizada correctamente'); });",
+                  "pm.test('Es la versión 2 y vigente', function () { const r = pm.response.json().registro; pm.expect(r.version).to.eql(2); pm.expect(r.vigente).to.be.true; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.2 Actualizar la versión anterior (error)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Medico-Id",
+                "value": "{{medicoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/{{pacienteId}}/informacion-medica/{{registroId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "{{pacienteId}}",
+                "informacion-medica",
+                "{{registroId}}"
+              ]
+            },
+            "description": "Ya fue reemplazada por la versión 2.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descripcion\": \"Otro cambio\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 409', function () { pm.response.to.have.status(409); });",
+                  "pm.test('Mensaje: El registro ya fue reemplazado por una versión más reciente', function () { pm.expect(pm.response.json().mensaje).to.eql('El registro ya fue reemplazado por una versión más reciente'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.3 Ver el historial del registro",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Medico-Id",
+                "value": "{{medicoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/{{pacienteId}}/informacion-medica/{{registroId}}/historial",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "{{pacienteId}}",
+                "informacion-medica",
+                "{{registroId}}",
+                "historial"
+              ]
+            },
+            "description": "Criterios 5 y 7: cada versión con su fecha y su médico responsable."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Tiene las 2 versiones, de la más antigua a la más reciente', function () { const h = pm.response.json(); pm.expect(h.length).to.eql(2); pm.expect(h[0].version).to.eql(1); pm.expect(h[0].vigente).to.be.false; pm.expect(h[1].version).to.eql(2); pm.expect(h[1].vigente).to.be.true; });",
+                  "pm.test('Cada versión trae fecha y responsable', function () { pm.response.json().forEach(v => { pm.expect(v.fechaRegistro).to.not.be.empty; pm.expect(v.medico).to.not.be.empty; }); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.4 La consulta normal solo muestra la versión vigente",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Medico-Id",
+                "value": "{{medicoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/{{pacienteId}}/informacion-medica",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "{{pacienteId}}",
+                "informacion-medica"
+              ]
+            },
+            "description": "Criterio 7."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Sigue habiendo 4 y la enfermedad es la nueva', function () { const l = pm.response.json(); pm.expect(l.length).to.eql(4); pm.expect(l.find(r => r.tipo === 'ENFERMEDAD').descripcion).to.eql('Hipertensión controlada'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.5 Un registro no se cambia desde otro paciente",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Medico-Id",
+                "value": "{{medicoId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/99999999/informacion-medica/{{registroId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "99999999",
+                "informacion-medica",
+                "{{registroId}}"
+              ]
+            },
+            "description": "Criterio 3.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descripcion\": \"Cambio\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 404', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Acceso restringido (criterios 8 y 9)",
+      "description": "El encabezado X-Medico-Id es provisional hasta que exista el login: cualquiera puede escribirlo.",
+      "item": [
+        {
+          "name": "5.1 Sin identificar al médico",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/{{pacienteId}}/informacion-medica",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "{{pacienteId}}",
+                "informacion-medica"
+              ]
+            },
+            "description": "Criterio 8: falta el encabezado X-Medico-Id."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Mensaje: Se requiere el identificador del médico', function () { pm.expect(pm.response.json().mensaje).to.eql('Se requiere el identificador del médico'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.2 Médico sin permiso: consultar",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Medico-Id",
+                "value": "{{recepcionId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/{{pacienteId}}/informacion-medica",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "{{pacienteId}}",
+                "informacion-medica"
+              ]
+            },
+            "description": "Criterio 8: el rol RECEPCION no tiene INFO_MEDICA_VER."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.response.to.have.status(403); });",
+                  "pm.test('Mensaje: No tiene permiso para acceder a la información médica', function () { pm.expect(pm.response.json().mensaje).to.eql('No tiene permiso para acceder a la información médica'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.3 Médico sin permiso: registrar",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Medico-Id",
+                "value": "{{recepcionId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/{{pacienteId}}/informacion-medica",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "{{pacienteId}}",
+                "informacion-medica"
+              ]
+            },
+            "description": "Criterio 8.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"ALERGIA\",\n  \"descripcion\": \"Polen\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.4 Médico sin permiso: ver el historial",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Medico-Id",
+                "value": "{{recepcionId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/{{pacienteId}}/informacion-medica/{{registroId}}/historial",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "{{pacienteId}}",
+                "informacion-medica",
+                "{{registroId}}",
+                "historial"
+              ]
+            },
+            "description": "Criterio 8."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.5 Médico inexistente",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Medico-Id",
+                "value": "99999999"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/pacientes/{{pacienteId}}/informacion-medica",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pacientes",
+                "{{pacienteId}}",
+                "informacion-medica"
+              ]
+            },
+            "description": "Criterio 8."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 404', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

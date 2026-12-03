@@ -54,3 +54,9 @@ permite varios `NULL`, así que una cita cancelada libera el espacio.
 
 ## Fuera de alcance por ahora
 Festivos, vacaciones y zonas horarias.
+
+## Pruebas con Postman
+La colección `postman/HU11_horarios_y_especialidades.postman_collection.json` recorre los 10 criterios de aceptación (carpetas 1 a 3) y
+crea sus propios datos (carpeta 0, con valores únicos). Se corre completa con *Run collection*; `baseUrl` vale `http://localhost:8081`.
+Valida, entre otros: asignar especialidades, horarios sin cruces, que los horarios aparezcan en la disponibilidad y que no se pueda
+agendar fuera del horario del médico ni eliminar un horario con citas futuras.
