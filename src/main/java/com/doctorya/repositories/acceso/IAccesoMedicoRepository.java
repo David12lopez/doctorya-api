@@ -17,6 +17,13 @@ public interface IAccesoMedicoRepository extends JpaRepository<AccesoMedico, Lon
               and exists (select 1 from Medico m where m.id = a.medicoId and m.activo = true)""")
     boolean esAdministradorVigente(@Param("medicoId") Long medicoId, @Param("nombreRol") String nombreRol);
 
+    // El profesional tiene el permiso: acceso activo, rol que lo incluye y medico que no fue dado de baja.
+    @Query("""
+            select count(a) > 0 from AccesoMedico a join a.rol r join r.permisos p
+            where a.medicoId = :medicoId and a.activo = true and p.codigo = :codigoPermiso
+              and exists (select 1 from Medico m where m.id = a.medicoId and m.activo = true)""")
+    boolean tienePermiso(@Param("medicoId") Long medicoId, @Param("codigoPermiso") String codigoPermiso);
+
     // Administradores vigentes distintos del indicado, para la regla del ultimo administrador.
     @Query("""
             select count(a) from AccesoMedico a

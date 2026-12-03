@@ -9,6 +9,7 @@ import com.doctorya.entities.EstadoCita;
 import com.doctorya.entities.asistencia.Asistencia;
 import com.doctorya.repositories.IEstadoCitaRepository;
 import com.doctorya.repositories.IMedicoRepository;
+import com.doctorya.repositories.acceso.IAccesoMedicoRepository;
 import com.doctorya.repositories.asistencia.IAsistenciaRepository;
 import com.doctorya.services.asistencia.IAsistenciaService;
 import java.time.Clock;
@@ -31,10 +32,13 @@ public class AsistenciaServiceImpl implements IAsistenciaService {
     private static final int ESTADO_ASISTIDA = 3;
     private static final int ESTADO_NO_ASISTIO = 4;
     private static final String CANCELADA = "CANCELADA";
+    private static final String PERMISO_VER_AGENDA = "AGENDA_VER";
+    private static final String PERMISO_ADMINISTRAR_MEDICOS = "MEDICO_ADMINISTRAR";
 
     private final IAsistenciaRepository asistencias;
     private final IEstadoCitaRepository estados;
     private final IMedicoRepository medicos;
+    private final IAccesoMedicoRepository accesos;
     private final Clock reloj;
 
     @Override
@@ -103,8 +107,9 @@ public class AsistenciaServiceImpl implements IAsistenciaService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<HistorialAsistenciaResponse> historial(Long medicoId, LocalDate desde, LocalDate hasta,
-                                                       String resultado) {
+    public List<HistorialAsistenciaResponse> historial(Long medicoId, Long solicitanteId, LocalDate desde,
+                                                       LocalDate hasta, String resultado) {
+        verificarAutorizadoParaConsultar(medicoId, solicitanteId);
         verificarMedico(medicoId);
         if (desde != null && hasta != null && desde.isAfter(hasta)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -143,6 +148,23 @@ public class AsistenciaServiceImpl implements IAsistenciaService {
         }
         return asistencias.findByCita_CitaIdIn(citas.stream().map(Cita::getCitaId).toList()).stream()
                 .collect(Collectors.toMap(a -> a.getCita().getCitaId(), Function.identity()));
+    }
+
+    // Criterio 8: solo personal medico autorizado consulta el historial. Debe ser un profesional vigente (acceso
+    // activo y no dado de baja) con el permiso AGENDA_VER; para ver el historial de otro profesional necesita
+    // ademas MEDICO_ADMINISTRAR.
+    private void verificarAutorizadoParaConsultar(Long medicoId, Long solicitanteId) {
+        if (solicitanteId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Se requiere el identificador del médico");
+        }
+        if (!accesos.tienePermiso(solicitanteId, PERMISO_VER_AGENDA)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "No tiene permiso para consultar la asistencia de las citas");
+        }
+        if (!solicitanteId.equals(medicoId) && !accesos.tienePermiso(solicitanteId, PERMISO_ADMINISTRAR_MEDICOS)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Solo puede consultar el historial de asistencia de sus propias citas");
+        }
     }
 
     private void verificarMedico(Long medicoId) {

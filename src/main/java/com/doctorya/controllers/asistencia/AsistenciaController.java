@@ -43,12 +43,14 @@ public class AsistenciaController {
         return ResponseEntity.status(HttpStatus.CREATED).body(asistenciaService.registrar(citaId, medicoId, request));
     }
 
+    // Provisional: el profesional que consulta llega en el encabezado X-Medico-Id (ver criterio 8).
     @GetMapping("/medicos/{medicoId}/asistencias")
     public List<HistorialAsistenciaResponse> historial(
             @PathVariable("medicoId") Long medicoId,
+            @RequestHeader(value = "X-Medico-Id", required = false) Long solicitanteId,
             @RequestParam(value = "desde", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
             @RequestParam(value = "hasta", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
             @RequestParam(value = "resultado", required = false) String resultado) {
-        return asistenciaService.historial(medicoId, desde, hasta, resultado);
+        return asistenciaService.historial(medicoId, solicitanteId, desde, hasta, resultado);
     }
 }

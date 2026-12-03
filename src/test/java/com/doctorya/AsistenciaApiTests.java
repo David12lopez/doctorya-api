@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -13,6 +12,12 @@ import com.doctorya.entities.Cita;
 import com.doctorya.entities.EstadoCita;
 import com.doctorya.entities.Medico;
 import com.doctorya.entities.Paciente;
+import com.doctorya.entities.acceso.AccesoMedico;
+import com.doctorya.entities.acceso.Permiso;
+import com.doctorya.entities.acceso.Rol;
+import com.doctorya.repositories.acceso.IAccesoMedicoRepository;
+import com.doctorya.repositories.acceso.IPermisoRepository;
+import com.doctorya.repositories.acceso.IRolRepository;
 import com.doctorya.repositories.ICitaRepository;
 import com.doctorya.repositories.IEspecialidadRepository;
 import com.doctorya.repositories.IEstadoCitaRepository;
@@ -33,6 +38,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 // HU05 - Registrar asistencia de pacientes a citas medicas.
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:hu05_test;MODE=MySQL;DB_CLOSE_DELAY=-1")
@@ -50,9 +57,13 @@ class AsistenciaApiTests {
     @Autowired private IPacienteRepository pacientes;
     @Autowired private ITipoDocumentoRepository tipos;
     @Autowired private IEspecialidadRepository especialidades;
+    @Autowired private IAccesoMedicoRepository accesos;
+    @Autowired private IRolRepository roles;
+    @Autowired private IPermisoRepository permisos;
 
     private Medico medico;
     private Medico otroMedico;
+    private Medico administrador;
     private Paciente paciente;
     private EstadoCita agendada;
     private EstadoCita cancelada;
@@ -60,6 +71,9 @@ class AsistenciaApiTests {
     @BeforeEach
     void preparar() {
         asistencias.deleteAll();
+        accesos.deleteAll();
+        roles.deleteAll();
+        permisos.deleteAll();
         citas.deleteAll();
         medicos.deleteAll();
         pacientes.deleteAll();
@@ -70,6 +84,8 @@ class AsistenciaApiTests {
         estado(4, "NO_ASISTIO");
         medico = medicos.findById(datos.crearMedico("Laura", "1000001", "RM-HU05A")).orElseThrow();
         otroMedico = medicos.findById(datos.crearMedico("Carlos", "1000002", "RM-HU05B")).orElseThrow();
+        administrador = medicos.findById(datos.crearMedico("Admin", "1000003", "RM-HU05C")).orElseThrow();
+        prepararAccesos();
 
         Paciente p = new Paciente();
         p.setNombres("Ana");
@@ -80,6 +96,49 @@ class AsistenciaApiTests {
         p.setTelefono("3001234567");
         p.setEmail("ana@correo.com");
         paciente = pacientes.save(p);
+    }
+
+    // Roles de HU12 que usa la consulta del historial: MEDICO (AGENDA_VER), ADMINISTRADOR (ademas MEDICO_ADMINISTRAR)
+    // y un rol sin permisos.
+    private void prepararAccesos() {
+        Permiso verAgenda = permiso(7, "AGENDA_VER");
+        Permiso administrar = permiso(1, "MEDICO_ADMINISTRAR");
+        rol(1, "ADMINISTRADOR", verAgenda, administrar);
+        rol(2, "MEDICO", verAgenda);
+        rol(3, "SIN_PERMISOS");
+        darAcceso(medico.getId(), 2, true);
+        darAcceso(otroMedico.getId(), 2, true);
+        darAcceso(administrador.getId(), 1, true);
+    }
+
+    private Permiso permiso(int id, String codigo) {
+        Permiso p = new Permiso();
+        p.setId(id);
+        p.setCodigo(codigo);
+        p.setDescripcion(codigo);
+        return permisos.save(p);
+    }
+
+    private void rol(int id, String nombre, Permiso... delRol) {
+        Rol r = new Rol();
+        r.setId(id);
+        r.setNombre(nombre);
+        r.setDescripcion(nombre);
+        r.getPermisos().addAll(java.util.Arrays.asList(delRol));
+        roles.save(r);
+    }
+
+    private void darAcceso(Long medicoId, int rolId, boolean activo) {
+        AccesoMedico a = new AccesoMedico();
+        a.setMedicoId(medicoId);
+        a.setRol(roles.findById(rolId).orElseThrow());
+        a.setActivo(activo);
+        accesos.save(a);
+    }
+
+    // Toda consulta de la clase lleva por defecto el encabezado del medico solicitante.
+    private MockHttpServletRequestBuilder get(String url) {
+        return MockMvcRequestBuilders.get(url).header(ENCABEZADO, medico.getId());
     }
 
     private EstadoCita estado(int id, String nombre) {
@@ -360,7 +419,7 @@ class AsistenciaApiTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.mensaje").value("El resultado debe ser ASISTIO, NO_ASISTIO o SIN_REGISTRAR"));
         mvc.perform(get(url + "?desde=no-es-fecha")).andExpect(status().isBadRequest());
-        mvc.perform(get("/api/medicos/999999/asistencias"))
+        mvc.perform(MockMvcRequestBuilders.get("/api/medicos/999999/asistencias").header(ENCABEZADO, administrador.getId()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.mensaje").value("Médico no encontrado"));
         mvc.perform(get("/api/medicos/999999/citas-del-dia")).andExpect(status().isNotFound());
@@ -376,5 +435,84 @@ class AsistenciaApiTests {
         mvc.perform(get("/api/citas/" + id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value(is("NO_ASISTIO")));
+    }
+
+    // ---------- Criterio 8: solo personal medico autorizado consulta el historial ----------
+
+    private ResultActions historialComo(Long solicitante, Long deMedico) throws Exception {
+        var peticion = MockMvcRequestBuilders.get("/api/medicos/" + deMedico + "/asistencias");
+        if (solicitante != null) {
+            peticion.header(ENCABEZADO, solicitante);
+        }
+        return mvc.perform(peticion);
+    }
+
+    @Test
+    void elHistorialExigeIdentificarAlMedicoQueConsulta() throws Exception {
+        historialComo(null, medico.getId())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value("Se requiere el identificador del médico"));
+    }
+
+    @Test
+    void unMedicoAutorizadoConsultaSuPropioHistorial() throws Exception {
+        cita(medico, LocalDateTime.now().minusDays(1), agendada);
+
+        historialComo(medico.getId(), medico.getId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].asistencia").value("SIN_REGISTRAR"));
+    }
+
+    @Test
+    void quienNoTieneElPermisoDeVerLaAgendaNoConsultaElHistorial() throws Exception {
+        cita(medico, LocalDateTime.now().minusDays(1), agendada);
+        String sinPermiso = "No tiene permiso para consultar la asistencia de las citas";
+
+        // Rol sin permisos.
+        accesos.deleteAll();
+        darAcceso(medico.getId(), 3, true);
+        historialComo(medico.getId(), medico.getId())
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.mensaje").value(sinPermiso));
+
+        // Acceso desactivado.
+        accesos.deleteAll();
+        darAcceso(medico.getId(), 2, false);
+        historialComo(medico.getId(), medico.getId()).andExpect(status().isForbidden());
+
+        // Sin ningun rol asignado.
+        accesos.deleteAll();
+        historialComo(medico.getId(), medico.getId()).andExpect(status().isForbidden());
+
+        // Profesional inexistente.
+        historialComo(999999L, medico.getId()).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void unMedicoDadoDeBajaNoConsultaElHistorial() throws Exception {
+        Medico baja = medicos.findById(medico.getId()).orElseThrow();
+        baja.setActivo(false);
+        medicos.saveAndFlush(baja);
+
+        historialComo(medico.getId(), medico.getId()).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void soloQuienAdministraMedicosConsultaElHistorialDeOtro() throws Exception {
+        cita(medico, LocalDateTime.now().minusDays(1), agendada);
+
+        historialComo(otroMedico.getId(), medico.getId())
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.mensaje")
+                        .value("Solo puede consultar el historial de asistencia de sus propias citas"));
+        historialComo(administrador.getId(), medico.getId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void laAutorizacionSeEvaluaAntesDeRevelarSiElMedicoExiste() throws Exception {
+        historialComo(medico.getId(), 999999L).andExpect(status().isForbidden());
+        historialComo(administrador.getId(), 999999L).andExpect(status().isNotFound());
     }
 }

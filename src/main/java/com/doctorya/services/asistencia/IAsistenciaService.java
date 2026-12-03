@@ -18,5 +18,7 @@ public interface IAsistenciaService {
     AsistenciaRegistradaResponse registrar(Long citaId, Long medicoId, RegistrarAsistenciaRequest request);
 
     // Citas anteriores del medico con su estado de asistencia, filtrables por fechas y por resultado.
-    List<HistorialAsistenciaResponse> historial(Long medicoId, LocalDate desde, LocalDate hasta, String resultado);
+    // Solo personal autorizado: ver AsistenciaServiceImpl.verificarAutorizadoParaConsultar.
+    List<HistorialAsistenciaResponse> historial(Long medicoId, Long solicitanteId, LocalDate desde, LocalDate hasta,
+                                                String resultado);
 }
