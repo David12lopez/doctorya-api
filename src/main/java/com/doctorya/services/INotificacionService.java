@@ -7,7 +7,10 @@ public interface INotificacionService {
     String CANAL_EMAIL = "EMAIL";
     String CANAL_SIMULADA = "SIMULADA";
 
-    // Devuelve el canal usado para dejarlo registrado en la oferta.
+    // Canal que se usara segun la configuracion (EMAIL si hay servidor de correo, si no SIMULADA).
+    String canalPrevisto();
+
+    // Devuelve el canal realmente usado; se llama despues del commit de la oferta.
     String notificarHorarioDisponible(OfertaListaEspera oferta);
 
     // Texto con la informacion del horario y las instrucciones para confirmar (criterio 7).
