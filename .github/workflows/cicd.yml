@@ -165,3 +165,31 @@ jobs:
         run: |
           echo "--- primer arranque ---"; tail -n 80 api1.log || true
           echo "--- segundo arranque ---"; tail -n 80 api2.log || true
+
+  despliegue:
+    name: Desplegar en Lightsail
+    needs: [pruebas, integracion, base-de-datos]
+    # Solo cuando algo se integra a main; nunca en los PRs.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SERVER_HOST: ${{ secrets.SERVER_HOST }}
+    steps:
+      - name: Avisar si todavia no hay servidor configurado
+        if: env.SERVER_HOST == ''
+        run: |
+          echo "No hay secretos SERVER_HOST y SERVER_SSH_KEY: se omite el despliegue."
+
+      - name: Actualizar y reconstruir la API en la instancia
+        if: env.SERVER_HOST != ''
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ubuntu
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: cd ~/doctorya-api && git checkout main && git pull origin main && docker compose up -d --build
+
+      - name: Comprobar que la API responde
+        if: env.SERVER_HOST != ''
+        run: curl -sf --retry 40 --retry-delay 5 --retry-all-errors "http://${SERVER_HOST}:8080/api/bienvenido"
