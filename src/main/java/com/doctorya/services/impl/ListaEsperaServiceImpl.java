@@ -1,6 +1,10 @@
 package com.doctorya.services.impl;
 
 import com.doctorya.services.IListaEsperaService;
+import com.doctorya.services.ICitaService;
+import com.doctorya.dtos.CrearCitaRequest;
+import com.doctorya.dtos.CrearCitaResponse;
+import com.doctorya.repositories.ICitaRepository;
 import com.doctorya.services.INotificacionService;
 import com.doctorya.services.OfertaListaEsperaCreada;
 import com.doctorya.dtos.EspecialidadResponse;
@@ -60,6 +64,8 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
     private final IMedicoRepository medicoRepository;
     private final IEspecialidadRepository especialidadRepository;
     private final INotificacionService notificacionService;
+    private final ICitaService citaService;
+    private final ICitaRepository citaRepository;
     private final IMedicoEspecialidadRepository medicoEspecialidadRepository;
     private final ListaEsperaMapper mapper;
     private final Clock reloj;
@@ -74,6 +80,8 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
                               IMedicoRepository medicoRepository,
                               IEspecialidadRepository especialidadRepository,
                               INotificacionService notificacionService,
+                              ICitaService citaService,
+                              ICitaRepository citaRepository,
                               IMedicoEspecialidadRepository medicoEspecialidadRepository,
                               ListaEsperaMapper mapper,
                               Clock reloj,
@@ -86,6 +94,8 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
         this.medicoRepository = medicoRepository;
         this.especialidadRepository = especialidadRepository;
         this.notificacionService = notificacionService;
+        this.citaService = citaService;
+        this.citaRepository = citaRepository;
         this.medicoEspecialidadRepository = medicoEspecialidadRepository;
         this.mapper = mapper;
         this.reloj = reloj;
@@ -236,6 +246,29 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
     @Override
     public OfertaResponse aceptar(Long ofertaId) {
         OfertaListaEspera oferta = buscarOfertaPendiente(ofertaId);
+        HorarioLiberado horario = oferta.getHorario();
+
+        // Si alguien reservo ese horario mientras el paciente decidia, la oferta ya no sirve: el paciente
+        // conserva su lugar en la lista y el horario deja de ofrecerse. El controlador responde 409.
+        if (citaRepository.existsByMedico_IdAndFechaHoraInicioAndSlotOcupado(
+                horario.getMedico().getId(), horario.getFechaHora(), 1)) {
+            oferta.setEstado(EstadoOferta.VENCIDA);
+            oferta.setFechaRespuesta(ahora());
+            horario.setEstado(EstadoHorario.EXPIRADO);
+            horarioRepository.save(horario);
+            devolverALista(oferta.getSolicitud());
+            return convertirOferta(ofertaRepository.saveAndFlush(oferta));
+        }
+
+        // La cita se crea con el servicio de citas (HU01), que valida horario, medico y disponibilidad.
+        // Dentro de la misma transaccion: si no se puede crear, la oferta sigue pendiente.
+        CrearCitaRequest cita = new CrearCitaRequest();
+        cita.setPacienteId(oferta.getSolicitud().getPaciente().getId());
+        cita.setMedicoId(horario.getMedico().getId());
+        cita.setEspecialidadId(horario.getEspecialidad().getId());
+        cita.setFechaHoraInicio(horario.getFechaHora());
+        CrearCitaResponse creada = citaService.crearCita(cita);
+
         oferta.setEstado(EstadoOferta.ACEPTADA);
         oferta.setFechaRespuesta(ahora());
 
@@ -244,12 +277,13 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
         solicitud.setEstado(EstadoSolicitud.ASIGNADA);
         solicitud.setFechaRetiro(ahora());
 
-        HorarioLiberado horario = oferta.getHorario();
         horario.setEstado(EstadoHorario.ASIGNADO);
 
         solicitudRepository.save(solicitud);
         horarioRepository.save(horario);
-        return convertirOferta(ofertaRepository.saveAndFlush(oferta));
+        OfertaResponse respuesta = convertirOferta(ofertaRepository.saveAndFlush(oferta));
+        respuesta.setCitaId(creada.citaId());
+        return respuesta;
     }
 
     // Devuelve la nueva oferta enviada al siguiente paciente, o null si no hay mas.

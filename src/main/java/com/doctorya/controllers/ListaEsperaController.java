@@ -13,6 +13,7 @@ import com.doctorya.services.IListaEsperaService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -69,6 +70,10 @@ public class ListaEsperaController {
     @PostMapping("/ofertas/{id}/aceptar")
     public ResponseEntity<AceptarOfertaResponse> aceptar(@PathVariable("id") Long id) {
         OfertaResponse oferta = listaEsperaService.aceptar(id);
+        if (!"ACEPTADA".equals(oferta.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "El horario ya no está disponible. Sigue en la lista de espera");
+        }
         return ResponseEntity.ok(new AceptarOfertaResponse(
                 "Cita confirmada. El paciente salió de la lista de espera", oferta));
     }
