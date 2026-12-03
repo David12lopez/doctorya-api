@@ -190,4 +190,54 @@ class MedicoApiTests {
                 .andExpect(jsonPath("$.mensaje", containsString("El correo es obligatorio")))
                 .andExpect(jsonPath("$.mensaje", containsString("El registro médico es obligatorio")));
     }
+
+    @Test
+    void bajaLogicaConservaDatosYOcultaElMedico() throws Exception {
+        Long id = crear("123456", "RM-1");
+        mvc.perform(delete("/api/medicos/{id}", id)).andExpect(status().isOk());
+        org.assertj.core.api.Assertions.assertThat(medicos.findById(id).orElseThrow().isActivo()).isFalse();
+        org.assertj.core.api.Assertions.assertThat(medicos.count()).isEqualTo(1);
+        mvc.perform(get("/api/medicos")).andExpect(jsonPath("$", hasSize(0)));
+        mvc.perform(put("/api/medicos/{id}", id).contentType(MediaType.APPLICATION_JSON)
+                .content(datos("123456", "RM-1"))).andExpect(status().isNotFound());
+        mvc.perform(patch("/api/medicos/{id}", id).contentType(MediaType.APPLICATION_JSON)
+                .content("{}")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void inactivoSigueReservandoDocumentoYRegistro() throws Exception {
+        Long id = crear("123456", "RM-1");
+        mvc.perform(delete("/api/medicos/{id}", id)).andExpect(status().isOk());
+        for (String cuerpo : java.util.List.of(datos("123456", "RM-2"), datos("654321", "RM-1"))) {
+            mvc.perform(post("/api/medicos").contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.mensaje").value("Médico ya existente"));
+        }
+        org.assertj.core.api.Assertions.assertThat(medicos.count()).isEqualTo(1);
+    }
+
+    @Test
+    void reactivaElMismoMedicoYConservaSusDatos() throws Exception {
+        Long id = crear("123456", "RM-1");
+        mvc.perform(delete("/api/medicos/{id}", id)).andExpect(status().isOk());
+        mvc.perform(post("/api/medicos/{id}/reactivacion", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mensaje").value("Médico reactivado"))
+                .andExpect(jsonPath("$", aMapWithSize(1)));
+        mvc.perform(get("/api/medicos/{id}", id)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.numeroDocumento").value("123456"))
+                .andExpect(jsonPath("$.registroMedico").value("RM-1"));
+        mvc.perform(get("/api/medicos")).andExpect(jsonPath("$", hasSize(1)));
+        org.assertj.core.api.Assertions.assertThat(medicos.count()).isEqualTo(1);
+    }
+
+    @Test
+    void validaLaReactivacion() throws Exception {
+        Long id = crear("123456", "RM-1");
+        mvc.perform(post("/api/medicos/{id}/reactivacion", id)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje").value("El médico ya está activo"));
+        mvc.perform(post("/api/medicos/999999/reactivacion")).andExpect(status().isNotFound());
+        mvc.perform(post("/api/medicos/0/reactivacion")).andExpect(status().isBadRequest());
+    }
 }

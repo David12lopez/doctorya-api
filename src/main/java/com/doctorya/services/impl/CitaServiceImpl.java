@@ -33,8 +33,11 @@ public class CitaServiceImpl implements ICitaService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Datos inválidos");
         var paciente=pacientes.findByIdAndActivoTrue(request.getPacienteId()).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND,"Paciente no encontrado"));
-        var medico=medicos.findById(request.getMedicoId()).orElseThrow(() ->
+        var medico=medicos.bloquearPorId(request.getMedicoId()).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND,"Médico no encontrado"));
+        if (!medico.isActivo())
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "No es posible agendar una cita con un médico inactivo");
         var especialidad=especialidades.findById(request.getEspecialidadId()).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND,"Especialidad no encontrada"));
         // HU11 comprueba especialidad, bloque semanal y duración del espacio.

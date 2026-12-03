@@ -35,6 +35,10 @@ public class Medico {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // La baja conserva el médico y sus citas; la reactivación usa el mismo ID.
+    @Column(nullable = false)
+    private boolean activo = true;
+
     // Datos personales obligatorios.
     @Column(nullable = false, length = 100)
     private String nombres;

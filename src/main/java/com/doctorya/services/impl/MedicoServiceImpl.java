@@ -11,7 +11,7 @@ import com.doctorya.repositories.IPaisTelefonoRepository;
 import com.doctorya.repositories.ITipoDocumentoRepository;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Sort;
+import com.doctorya.repositories.ICitaRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +27,7 @@ public class MedicoServiceImpl implements IMedicoService {
     private final ITipoDocumentoRepository tipoDocumentoRepository;
     private final IPaisTelefonoRepository paisTelefonoRepository;
     private final Validator validator;
+    private final ICitaRepository citaRepository;
 
     @Transactional
     @Override
@@ -41,7 +42,7 @@ public class MedicoServiceImpl implements IMedicoService {
     @Transactional(readOnly = true)
     @Override
     public List<MedicoResponse> listar() {
-        return medicoRepository.findAll(Sort.by("id")).stream()
+        return medicoRepository.findByActivoTrueOrderByIdAsc().stream()
                 .map(this::convertirRespuesta).toList();
     }
 
@@ -55,7 +56,7 @@ public class MedicoServiceImpl implements IMedicoService {
     @Transactional
     @Override
     public MedicoResponse actualizar(Long id, CrearMedicoRequest request) {
-        Medico medico = buscarMedico(id);
+        Medico medico = bloquearMedicoActivo(id);
         asignarDatos(medico, request);
         return convertirRespuesta(medicoRepository.saveAndFlush(medico));
     }
@@ -63,7 +64,7 @@ public class MedicoServiceImpl implements IMedicoService {
     @Transactional
     @Override
     public MedicoResponse actualizarParcial(Long id, ActualizarMedicoRequest cambios) {
-        Medico medico = buscarMedico(id);
+        Medico medico = bloquearMedicoActivo(id);
         CrearMedicoRequest datos = new CrearMedicoRequest();
 
         // Partimos de los datos guardados y cambiamos solo los campos recibidos.
@@ -85,17 +86,46 @@ public class MedicoServiceImpl implements IMedicoService {
     @Transactional
     @Override
     public void eliminar(Long id) {
-        Medico medico = buscarMedico(id);
-        medicoRepository.delete(medico);
-        // Fuerza la operacion para detectar si otra tabla impide eliminarlo.
-        medicoRepository.flush();
+        Medico medico = bloquearMedicoActivo(id);
+        if (citaRepository.existsByMedico_IdAndEstado_Nombre(id, "AGENDADA")) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "No es posible eliminar el médico porque tiene una cita agendada.");
+        }
+        medico.setActivo(false);
+        medicoRepository.saveAndFlush(medico);
     }
 
+    @Transactional
+    @Override
+    public void reactivar(Long id) {
+        Medico medico = bloquearMedico(id);
+        if (medico.isActivo()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El médico ya está activo");
+        }
+        medico.setActivo(true);
+        medicoRepository.saveAndFlush(medico);
+    }
+
+    private Medico bloquearMedicoActivo(Long id) {
+        Medico medico = bloquearMedico(id);
+        if (!medico.isActivo()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Médico no encontrado");
+        }
+        return medico;
+    }
+
+    private Medico bloquearMedico(Long id) {
+        if (id == null || id <= 0) {
+            throw datosInvalidos();
+        }
+        return medicoRepository.bloquearPorId(id).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Médico no encontrado"));
+    }
     private Medico buscarMedico(Long id) {
         if (id == null || id <= 0) {
             throw datosInvalidos();
         }
-        return medicoRepository.findById(id).orElseThrow(() ->
+        return medicoRepository.findByIdAndActivoTrue(id).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Médico no encontrado"));
     }
 

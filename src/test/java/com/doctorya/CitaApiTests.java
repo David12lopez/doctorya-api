@@ -189,4 +189,82 @@ class CitaApiTests {
         mvc.perform(get("/api/citas/{id}",id)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.pacienteId").value(paciente));
     }
+
+    @Autowired com.doctorya.services.IMedicoService servicioMedicos;
+
+    @Test void bloqueaLaBajaPorEstadoAgendadaInclusoSiLaFechaPaso() throws Exception {
+        Long citaId = servicio.crearCita(solicitud(lunes.atTime(8,0))).citaId();
+        var cita = citas.findById(citaId).orElseThrow();
+        cita.setFechaHoraInicio(LocalDateTime.now().minusDays(1));
+        citas.saveAndFlush(cita);
+        mvc.perform(delete("/api/medicos/{id}", medico)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje")
+                        .value("No es posible eliminar el médico porque tiene una cita agendada."));
+        assertThat(medicos.findById(medico).orElseThrow().isActivo()).isTrue();
+        assertThat(citas.count()).isEqualTo(1);
+    }
+
+    @Test void otroEstadoPermiteBajaYConservaHistoricoAlReactivar() throws Exception {
+        Long citaId = servicio.crearCita(solicitud(lunes.atTime(8,0))).citaId();
+        // Estado solo de prueba: no agrega estados al catálogo de producción.
+        EstadoCita otro = new EstadoCita(); otro.setId(99); otro.setNombre("OTRO_ESTADO_PRUEBA");
+        estados.save(otro);
+        var cita = citas.findById(citaId).orElseThrow();
+        cita.setEstado(otro);
+        citas.saveAndFlush(cita);
+        mvc.perform(delete("/api/medicos/{id}", medico)).andExpect(status().isOk());
+        assertThat(medicos.findById(medico).orElseThrow().isActivo()).isFalse();
+        mvc.perform(get("/api/citas/{id}", citaId)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.medicoId").value(medico))
+                .andExpect(jsonPath("$.medico").value("Laura Pérez"));
+        mvc.perform(post("/api/medicos/{id}/reactivacion", medico)).andExpect(status().isOk());
+        mvc.perform(get("/api/citas/{id}", citaId)).andExpect(status().isOk());
+        mvc.perform(post("/api/citas").contentType(MediaType.APPLICATION_JSON)
+                .content(json(lunes+"T08:30:00"))).andExpect(status().isCreated());
+        assertThat(citas.count()).isEqualTo(2);
+    }
+
+    @Test void inactivoNoReservaNiOfreceEspaciosYReactivadoSi() throws Exception {
+        mvc.perform(delete("/api/medicos/{id}", medico)).andExpect(status().isOk());
+        mvc.perform(post("/api/citas").contentType(MediaType.APPLICATION_JSON)
+                .content(json(lunes+"T08:00:00"))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje").value("No es posible agendar una cita con un médico inactivo"));
+        assertThat(citas.count()).isZero();
+        assertThat(eventos.stream(CitaAgendada.class).count()).isZero();
+        mvc.perform(get("/api/disponibilidad").param("medicoId",medico.toString())
+                .param("desde",lunes.toString()).param("hasta",lunes.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.espacios",hasSize(0)));
+        mvc.perform(get("/api/especialidades/1/medicos")).andExpect(status().isOk())
+                .andExpect(jsonPath("$",hasSize(0)));
+        mvc.perform(post("/api/medicos/{id}/reactivacion", medico)).andExpect(status().isOk());
+        mvc.perform(get("/api/disponibilidad").param("medicoId",medico.toString())
+                .param("desde",lunes.toString()).param("hasta",lunes.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.espacios",hasSize(4)));
+        mvc.perform(get("/api/especialidades/1/medicos")).andExpect(status().isOk())
+                .andExpect(jsonPath("$",hasSize(1)));
+        mvc.perform(post("/api/citas").contentType(MediaType.APPLICATION_JSON)
+                .content(json(lunes+"T08:00:00"))).andExpect(status().isCreated());
+    }
+
+    @Test void reservaYBajaSimultaneasNoDejanCitaAgendadaConMedicoInactivo() throws Exception {
+        var inicio = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var reserva = pool.submit(() -> {
+                inicio.await();
+                try { servicio.crearCita(solicitud(lunes.atTime(8,0))); return 201; }
+                catch (ResponseStatusException e) { return e.getStatusCode().value(); }
+            });
+            var baja = pool.submit(() -> {
+                inicio.await();
+                try { servicioMedicos.eliminar(medico); return 200; }
+                catch (ResponseStatusException e) { return e.getStatusCode().value(); }
+            });
+            inicio.countDown();
+            int resultadoReserva = reserva.get(20,TimeUnit.SECONDS);
+            int resultadoBaja = baja.get(20,TimeUnit.SECONDS);
+            assertThat(java.util.List.of(resultadoReserva,resultadoBaja))
+                    .isIn(java.util.List.of(201,409), java.util.List.of(409,200));
+        }
+        assertThat(citas.count()).isEqualTo(medicos.findById(medico).orElseThrow().isActivo() ? 1 : 0);
+    }
 }
