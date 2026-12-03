@@ -65,13 +65,17 @@ public class DisponibilidadServiceImpl implements IDisponibilidadService {
     @Transactional(readOnly = true)
     @Override
     public boolean esHorarioHabilitado(Long medicoId, Integer especialidadId, LocalDateTime inicio) {
-        return medicoEspecialidadRepository.existsByMedico_IdAndEspecialidad_Id(medicoId, especialidadId)
+        return medicoRepository.existsByIdAndActivoTrue(medicoId)
+                && medicoEspecialidadRepository.existsByMedico_IdAndEspecialidad_Id(medicoId, especialidadId)
                 && duracionDelEspacio(medicoId, inicio).isPresent();
     }
 
     @Transactional(readOnly = true)
     @Override
     public Optional<Integer> duracionDelEspacio(Long medicoId, LocalDateTime inicio) {
+        if (!medicoRepository.existsByIdAndActivoTrue(medicoId)) {
+            return Optional.empty();
+        }
         return horarioRepository.findByMedico_IdAndDiaSemana(medicoId, inicio.getDayOfWeek().getValue()).stream()
                 .filter(bloque -> encaja(bloque, inicio.toLocalTime()))
                 .map(HorarioAtencion::getDuracionCitaMin)
@@ -108,12 +112,15 @@ public class DisponibilidadServiceImpl implements IDisponibilidadService {
         if (medicoId != null) {
             Medico medico = medicoRepository.findById(medicoId).orElseThrow(() ->
                     new ResponseStatusException(HttpStatus.NOT_FOUND, "Médico no encontrado"));
+            if (!medico.isActivo()) {
+                return List.of();
+            }
             boolean noTieneLaEspecialidad = especialidad != null
                     && !medicoEspecialidadRepository.existsByMedico_IdAndEspecialidad_Id(medicoId, especialidad.getId());
             return noTieneLaEspecialidad ? List.of() : List.of(medico);
         }
         return medicoEspecialidadRepository.findByEspecialidad_IdOrderByMedico_IdAsc(especialidad.getId()).stream()
-                .map(MedicoEspecialidad::getMedico).toList();
+                .map(MedicoEspecialidad::getMedico).filter(Medico::isActivo).toList();
     }
 
     private List<EspacioDisponibleResponse> espaciosDe(Medico medico, Especialidad especialidad,
