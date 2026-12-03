@@ -3,6 +3,7 @@ package com.doctorya;
 import com.doctorya.entities.Especialidad;
 import com.doctorya.entities.EstadoOferta;
 import com.doctorya.entities.Medico;
+import com.doctorya.entities.MedicoEspecialidad;
 import com.doctorya.entities.OfertaListaEspera;
 import com.doctorya.entities.Paciente;
 import com.doctorya.entities.PaisTelefono;
@@ -10,6 +11,7 @@ import com.doctorya.entities.TipoDocumento;
 import com.doctorya.repositories.IEspecialidadRepository;
 import com.doctorya.repositories.IHorarioLiberadoRepository;
 import com.doctorya.repositories.IPacienteRepository;
+import com.doctorya.repositories.IMedicoEspecialidadRepository;
 import com.doctorya.repositories.IMedicoRepository;
 import com.doctorya.repositories.IOfertaListaEsperaRepository;
 import com.doctorya.repositories.IPaisTelefonoRepository;
@@ -50,6 +52,7 @@ class ListaEsperaApiTests {
     @Autowired private ISolicitudListaEsperaRepository solicitudes;
     @Autowired private IPacienteRepository pacientes;
     @Autowired private IMedicoRepository medicos;
+    @Autowired private IMedicoEspecialidadRepository medicoEspecialidades;
     @Autowired private IEspecialidadRepository especialidades;
     @Autowired private ITipoDocumentoRepository tipos;
     @Autowired private IPaisTelefonoRepository paises;
@@ -76,6 +79,9 @@ class ListaEsperaApiTests {
         guardarEspecialidad(PEDIATRIA, "Pediatría");
         medicoA = crearMedico("Laura", "1000001", "RM-A");
         medicoB = crearMedico("Carlos", "1000002", "RM-B");
+        // Desde HU11 el medico debe tener asignada la especialidad para poder elegirlo.
+        asignarEspecialidades(medicoA, MEDICINA_GENERAL, PEDIATRIA);
+        asignarEspecialidades(medicoB, MEDICINA_GENERAL, PEDIATRIA);
     }
 
     // Se limpia tambien al final para no dejar datos que bloqueen las otras pruebas.
@@ -85,6 +91,7 @@ class ListaEsperaApiTests {
         horarios.deleteAll();
         solicitudes.deleteAll();
         pacientes.deleteAll();
+        medicoEspecialidades.deleteAll();
         medicos.deleteAll();
     }
 
@@ -108,6 +115,13 @@ class ListaEsperaApiTests {
         m.setTelefono("3000000000");
         m.setRegistroMedico(registro);
         return medicos.save(m).getId();
+    }
+
+    private void asignarEspecialidades(Long medicoId, int... especialidadIds) {
+        Medico medico = medicos.findById(medicoId).orElseThrow();
+        for (int id : especialidadIds) {
+            medicoEspecialidades.save(new MedicoEspecialidad(medico, especialidades.findById(id).orElseThrow()));
+        }
     }
 
     private Integer crearPaciente(String nombre, String documento) {
@@ -406,5 +420,35 @@ class ListaEsperaApiTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.mensaje", containsString("El médico es obligatorio")))
                 .andExpect(jsonPath("$.mensaje", containsString("La fecha y hora son obligatorias")));
+    }
+
+    @Test
+    void noInscribeConUnMedicoQueNoAtiendeLaEspecialidad() throws Exception {
+        Long soloGeneral = crearMedico("Marta", "1000003", "RM-C");
+        asignarEspecialidades(soloGeneral, MEDICINA_GENERAL);
+        Integer ana = crearPaciente("Ana", "1112223");
+
+        mvc.perform(post("/api/listas-espera").contentType(MediaType.APPLICATION_JSON)
+                        .content(inscripcion(ana, PEDIATRIA, soloGeneral)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value("El médico no atiende la especialidad seleccionada"));
+        // Sin medico preferido y con un medico que si atiende la especialidad si se permite.
+        mvc.perform(post("/api/listas-espera").contentType(MediaType.APPLICATION_JSON)
+                        .content(inscripcion(ana, PEDIATRIA, null)))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/listas-espera").contentType(MediaType.APPLICATION_JSON)
+                        .content(inscripcion(ana, MEDICINA_GENERAL, soloGeneral)))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void noRegistraUnHorarioLiberadoDeUnMedicoQueNoAtiendeLaEspecialidad() throws Exception {
+        Long soloGeneral = crearMedico("Marta", "1000003", "RM-C");
+        asignarEspecialidades(soloGeneral, MEDICINA_GENERAL);
+
+        mvc.perform(post("/api/listas-espera/horarios-liberados").contentType(MediaType.APPLICATION_JSON)
+                        .content(horario(soloGeneral, PEDIATRIA, LocalDateTime.now().plusDays(3))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value("El médico no atiende la especialidad seleccionada"));
     }
 }
