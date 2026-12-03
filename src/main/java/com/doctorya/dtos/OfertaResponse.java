@@ -20,4 +20,6 @@ public class OfertaResponse {
     private LocalDateTime fechaLimiteRespuesta;
     private String estado;
     private String canalNotificacion;
+    // Cita creada al aceptar la oferta; solo viene en la respuesta de aceptar.
+    private Long citaId;
 }

@@ -1,6 +1,10 @@
 package com.doctorya;
 
+import com.doctorya.dtos.CrearCitaRequest;
+import com.doctorya.dtos.CrearCitaResponse;
+import com.doctorya.entities.Cita;
 import com.doctorya.entities.Especialidad;
+import com.doctorya.entities.EstadoCita;
 import com.doctorya.entities.EstadoOferta;
 import com.doctorya.entities.Medico;
 import com.doctorya.entities.MedicoEspecialidad;
@@ -8,7 +12,9 @@ import com.doctorya.entities.OfertaListaEspera;
 import com.doctorya.entities.Paciente;
 import com.doctorya.entities.PaisTelefono;
 import com.doctorya.entities.TipoDocumento;
+import com.doctorya.repositories.ICitaRepository;
 import com.doctorya.repositories.IEspecialidadRepository;
+import com.doctorya.repositories.IEstadoCitaRepository;
 import com.doctorya.repositories.IHorarioLiberadoRepository;
 import com.doctorya.repositories.IPacienteRepository;
 import com.doctorya.repositories.IMedicoEspecialidadRepository;
@@ -17,6 +23,7 @@ import com.doctorya.repositories.IOfertaListaEsperaRepository;
 import com.doctorya.repositories.IPaisTelefonoRepository;
 import com.doctorya.repositories.ISolicitudListaEsperaRepository;
 import com.doctorya.repositories.ITipoDocumentoRepository;
+import com.doctorya.services.ICitaService;
 import com.doctorya.services.IListaEsperaService;
 import com.doctorya.services.INotificacionService;
 import org.junit.jupiter.api.AfterEach;
@@ -25,7 +32,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.mockito.ArgumentCaptor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -34,6 +45,10 @@ import java.time.LocalDateTime;
 import java.util.regex.Matcher;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -58,6 +73,10 @@ class ListaEsperaApiTests {
     @Autowired private IPaisTelefonoRepository paises;
     @Autowired private IListaEsperaService listaEsperaService;
     @Autowired private INotificacionService notificacionService;
+    @Autowired private ICitaRepository citas;
+    @Autowired private IEstadoCitaRepository estadosCita;
+    // La creacion real de citas (horario habilitado por HU11) se prueba en CitaApiTests: aqui se simula.
+    @MockitoBean private ICitaService citaService;
 
     private Long medicoA;
     private Long medicoB;
@@ -82,11 +101,22 @@ class ListaEsperaApiTests {
         // Desde HU11 el medico debe tener asignada la especialidad para poder elegirlo.
         asignarEspecialidades(medicoA, MEDICINA_GENERAL, PEDIATRIA);
         asignarEspecialidades(medicoB, MEDICINA_GENERAL, PEDIATRIA);
+        when(citaService.crearCita(any())).thenReturn(new CrearCitaResponse("Cita agendada", 99L));
+    }
+
+    private EstadoCita estadoAgendada() {
+        return estadosCita.findById(1).orElseGet(() -> {
+            EstadoCita estado = new EstadoCita();
+            estado.setId(1);
+            estado.setNombre("AGENDADA");
+            return estadosCita.save(estado);
+        });
     }
 
     // Se limpia tambien al final para no dejar datos que bloqueen las otras pruebas.
     @AfterEach
     void limpiar() {
+        citas.deleteAll();
         ofertas.deleteAll();
         horarios.deleteAll();
         solicitudes.deleteAll();
@@ -316,7 +346,15 @@ class ListaEsperaApiTests {
         mvc.perform(post("/api/listas-espera/ofertas/{id}/aceptar", ofertaId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mensaje").value("Cita confirmada. El paciente salió de la lista de espera"))
-                .andExpect(jsonPath("$.oferta.estado").value("ACEPTADA"));
+                .andExpect(jsonPath("$.oferta.estado").value("ACEPTADA"))
+                .andExpect(jsonPath("$.oferta.citaId").value(99));
+        // Se pidio crear la cita del paciente con el medico y la hora del horario liberado.
+        ArgumentCaptor<CrearCitaRequest> pedido = ArgumentCaptor.forClass(CrearCitaRequest.class);
+        verify(citaService).crearCita(pedido.capture());
+        assertThat(pedido.getValue().getMedicoId()).isEqualTo(medicoA);
+        assertThat(pedido.getValue().getEspecialidadId()).isEqualTo(MEDICINA_GENERAL);
+        assertThat(pedido.getValue().getFechaHoraInicio())
+                .isEqualTo(ofertas.findById(ofertaId).orElseThrow().getHorario().getFechaHora());
 
         mvc.perform(get("/api/listas-espera/{id}", solicitud))
                 .andExpect(jsonPath("$.estado").value("ASIGNADA"))
@@ -332,6 +370,47 @@ class ListaEsperaApiTests {
         mvc.perform(post("/api/listas-espera/ofertas/{id}/rechazar", ofertaId))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.mensaje").value("La oferta ya no está disponible"));
+    }
+
+    @Test
+    void siElHorarioYaFueReservadoLaOfertaNoSirveYElPacienteConservaSuLugar() throws Exception {
+        Long solicitud = inscribir(crearPaciente("Ana", "111111"), MEDICINA_GENERAL, null);
+        Long ofertaId = liberarHorario(medicoA, MEDICINA_GENERAL, 3);
+        // Otra persona reservo ese mismo horario mientras Ana decidia.
+        OfertaListaEspera oferta = ofertas.findById(ofertaId).orElseThrow();
+        Cita ocupada = new Cita();
+        ocupada.setPaciente(pacientes.findById(crearPaciente("Pedro", "333333")).orElseThrow());
+        ocupada.setMedico(medicos.findById(medicoA).orElseThrow());
+        ocupada.setEspecialidad(especialidades.findById(MEDICINA_GENERAL).orElseThrow());
+        ocupada.setFechaHoraInicio(oferta.getHorario().getFechaHora());
+        ocupada.setDuracionMin(30);
+        ocupada.setEstado(estadoAgendada());
+        ocupada.setSlotOcupado(1);
+        citas.save(ocupada);
+
+        mvc.perform(post("/api/listas-espera/ofertas/{id}/aceptar", ofertaId))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje")
+                        .value("El horario ya no está disponible. Sigue en la lista de espera"));
+
+        verify(citaService, never()).crearCita(any());
+        assertThat(ofertas.findById(ofertaId).orElseThrow().getEstado()).isEqualTo(EstadoOferta.VENCIDA);
+        mvc.perform(get("/api/listas-espera/{id}", solicitud))
+                .andExpect(jsonPath("$.estado").value("EN_ESPERA"));
+    }
+
+    @Test
+    void siNoSePuedeCrearLaCitaLaOfertaSigueDisponible() throws Exception {
+        inscribir(crearPaciente("Ana", "111111"), MEDICINA_GENERAL, null);
+        Long ofertaId = liberarHorario(medicoA, MEDICINA_GENERAL, 3);
+        when(citaService.crearCita(any())).thenThrow(
+                new ResponseStatusException(HttpStatus.BAD_REQUEST, "Horario no disponible, seleccione otro"));
+
+        mvc.perform(post("/api/listas-espera/ofertas/{id}/aceptar", ofertaId))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value("Horario no disponible, seleccione otro"));
+
+        assertThat(ofertas.findById(ofertaId).orElseThrow().getEstado()).isEqualTo(EstadoOferta.PENDIENTE);
     }
 
     // Criterios 8 y 9 (rechazo).
