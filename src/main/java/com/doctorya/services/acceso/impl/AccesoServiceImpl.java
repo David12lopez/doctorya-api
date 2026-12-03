@@ -64,6 +64,7 @@ public class AccesoServiceImpl implements IAccesoService {
     @Transactional
     @Override
     public String cambiarRol(Long medicoId, Integer rolId, Long administradorId) {
+        bloquearAdministradores();
         verificarMedico(medicoId);
         Rol nuevo = rolRepository.findById(rolId).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Rol no encontrado"));
@@ -104,6 +105,7 @@ public class AccesoServiceImpl implements IAccesoService {
     @Transactional
     @Override
     public String cambiarAcceso(Long medicoId, boolean activo, Long administradorId) {
+        bloquearAdministradores();
         verificarMedico(medicoId);
         verificarAdministrador(administradorId);
         AccesoMedico acceso = accesoRepository.findById(medicoId).orElseThrow(() ->
@@ -158,6 +160,11 @@ public class AccesoServiceImpl implements IAccesoService {
     }
 
     // El cambio en curso deja de contar al administrador actual; debe quedar al menos otro.
+    // Debe ser lo primero que hace una operacion que cambia roles o accesos: ver IRolRepository.bloquearPorNombre.
+    private void bloquearAdministradores() {
+        rolRepository.bloquearPorNombre(ROL_ADMINISTRADOR);
+    }
+
     private void exigirOtroAdministradorActivo() {
         if (accesoRepository.countByRol_NombreAndActivoTrue(ROL_ADMINISTRADOR) <= 1) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,

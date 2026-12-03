@@ -21,6 +21,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -341,5 +342,112 @@ class AccesoApiTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(4)))
                 .andExpect(jsonPath("$[0].codigo", is("CITA_AGENDAR")));
+    }
+
+    // HU12 / T-61: pruebas de proteccion de la informacion.
+
+    @Test
+    void dosDesactivacionesSimultaneasNoDejanLaPlataformaSinAdministrador() throws Exception {
+        for (int intento = 0; intento < 5; intento++) {
+            accesos.deleteAll();
+            auditoria.deleteAll();
+            Long a = crearAdministrador();
+            Long b = crearMedico();
+            asignarRol(b, ADMINISTRADOR, a).andExpect(status().isOk());
+
+            var salida = java.util.concurrent.Executors.newFixedThreadPool(2);
+            var arranque = new java.util.concurrent.CountDownLatch(1);
+            var primera = salida.submit(() -> {
+                arranque.await();
+                return cambiarAcceso(a, false, b).andReturn().getResponse().getStatus();
+            });
+            var segunda = salida.submit(() -> {
+                arranque.await();
+                return cambiarAcceso(b, false, a).andReturn().getResponse().getStatus();
+            });
+            arranque.countDown();
+            int estadoPrimera = primera.get();
+            int estadoSegunda = segunda.get();
+            salida.shutdown();
+
+            long activos = accesos.countByRol_NombreAndActivoTrue("ADMINISTRADOR");
+            org.junit.jupiter.api.Assertions.assertTrue(activos >= 1,
+                    "Quedaron " + activos + " administradores activos (respuestas " + estadoPrimera
+                            + " y " + estadoSegunda + ")");
+        }
+    }
+
+    @Test
+    void laAuditoriaNoSePuedeModificarPorLaApi() throws Exception {
+        for (var peticion : List.of(
+                MockMvcRequestBuilders.put("/api/auditoria/permisos"),
+                MockMvcRequestBuilders.delete("/api/auditoria/permisos"),
+                MockMvcRequestBuilders.post("/api/auditoria/permisos"),
+                MockMvcRequestBuilders.patch("/api/auditoria/permisos"))) {
+            mvc.perform(peticion.contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isMethodNotAllowed());
+        }
+    }
+
+    @Test
+    void losIntentosRechazadosNoDejanRastroNiCambianDatos() throws Exception {
+        Long admin = crearAdministrador();
+        Long medico = crearMedico();
+        asignarRol(medico, MEDICO, admin).andExpect(status().isOk());
+        long registros = auditoria.count();
+
+        asignarRol(medico, RECEPCION, medico).andExpect(status().isForbidden());
+        asignarRol(medico, RECEPCION, 999999L).andExpect(status().isForbidden());
+        asignarRol(medico, RECEPCION, null).andExpect(status().isBadRequest());
+        asignarRol(medico, 99, admin).andExpect(status().isNotFound());
+        cambiarAcceso(medico, false, medico).andExpect(status().isForbidden());
+        cambiarAcceso(admin, false, admin).andExpect(status().isConflict());
+
+        org.junit.jupiter.api.Assertions.assertEquals(registros, auditoria.count());
+        mvc.perform(get("/api/medicos/" + medico + "/acceso"))
+                .andExpect(jsonPath("$.rol").value("MEDICO"))
+                .andExpect(jsonPath("$.activo").value(true));
+        mvc.perform(get("/api/medicos/" + admin + "/acceso"))
+                .andExpect(jsonPath("$.activo").value(true));
+    }
+
+    @Test
+    void losIdentificadoresMaliciososNoProvocanErroresDelServidor() throws Exception {
+        for (String id : List.of("1'%20OR%20'1'='1", "-1", "0", "99999999999999999999", "abc",
+                "1;DROP%20TABLE%20medicos")) {
+            int estado = mvc.perform(get("/api/medicos/" + id + "/acceso")).andReturn().getResponse().getStatus();
+            org.junit.jupiter.api.Assertions.assertTrue(estado >= 200 && estado < 500,
+                    "El identificador '" + id + "' produjo el estado " + estado);
+        }
+    }
+
+    @Test
+    void losCuerposInvalidosSeRechazanSinExponerDetallesInternos() throws Exception {
+        Long admin = crearAdministrador();
+        Long medico = crearMedico();
+        for (String cuerpo : List.of("", "{", "[]", "{\"rolId\":\"x\"}", "{\"rolId\":null}", "{\"rolId\":-3}")) {
+            String respuesta = mvc.perform(put("/api/medicos/" + medico + "/rol").header(ENCABEZADO, admin)
+                            .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                    .andExpect(status().isBadRequest())
+                    .andReturn().getResponse().getContentAsString();
+            org.junit.jupiter.api.Assertions.assertFalse(
+                    respuesta.matches("(?is).*(exception|sql|org[.]springframework|jdbc|at com[.]).*"),
+                    "La respuesta expone detalles internos: " + respuesta);
+        }
+    }
+
+    @Test
+    void alBorrarUnMedicoSeConservaElHistorialDeAuditoria() throws Exception {
+        Long admin = crearAdministrador();
+        Long medico = crearMedico();
+        asignarRol(medico, MEDICO, admin).andExpect(status().isOk());
+        long registros = auditoria.count();
+
+        medicos.deleteById(medico);
+        medicosCreados.remove(medico);
+
+        // La eliminacion en cascada del acceso la define la migracion de MySQL (verificada a mano);
+        // aqui se comprueba que borrar al profesional nunca toca la auditoria.
+        org.junit.jupiter.api.Assertions.assertEquals(registros, auditoria.count());
     }
 }
