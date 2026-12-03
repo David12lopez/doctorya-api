@@ -168,7 +168,8 @@ jobs:
     steps:
       - name: Avisar si todavia no hay servidor configurado
         if: env.SERVER_HOST == ''
-        run: echo "No hay secretos SERVER_HOST y SERVER_SSH_KEY: se omite el despliegue."
+        run: |
+          echo "No hay secretos SERVER_HOST y SERVER_SSH_KEY: se omite el despliegue."
 
       - name: Actualizar y reconstruir la API en la instancia
         if: env.SERVER_HOST != ''
