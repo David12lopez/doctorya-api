@@ -32,7 +32,7 @@ Sin encabezado responde `400`; sin permiso responde `403`. La autorización se e
 Errores: `400` encabezado ausente, id inválido, fecha mal formada, `desde` posterior a `hasta`, resultado inválido u observación de más de 255 caracteres; `403` médico que no es el de la cita o sin permiso; `404` cita o médico inexistente; `409` cita ya registrada, cancelada o que aún no ha comenzado.
 
 ## Base de datos
-Migración `V11__asistencia_citas.sql`:
+Migración `V12__asistencia_citas.sql`:
 - Agrega los estados `ASISTIDA` (3) y `NO_ASISTIO` (4) a `estados_cita`, junto a `AGENDADA` (1) y `CANCELADA` (2).
 - Crea la tabla `asistencias`: `cita_id` (único), `resultado`, `registrado_por`, `fecha_registro` y `observacion`.
 

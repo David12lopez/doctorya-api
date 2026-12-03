@@ -24,7 +24,8 @@ ni hay que ejecutar scripts a mano: todos los equipos terminan con el mismo esqu
 | V8 | `V8__inactivacion_de_medico.sql` | Columna `activo` de médicos (HU01) |
 | V9 | `V9__crear_recordatorios_cita.sql` | Estado `CANCELADA` y recordatorios enviados por cita (HU04) |
 | V10 | `V10__permisos_y_acceso_medico.sql` | Roles, permisos, acceso y auditoría del personal médico (HU12) |
-| V11 | `V11__asistencia_citas.sql` | Estados `ASISTIDA` y `NO_ASISTIO` y registro de asistencia por cita (HU05) |
+| V11 | `V11__crear_registros_medicos.sql` | Registros médicos versionados de los pacientes (HU09) |
+| V12 | `V12__asistencia_citas.sql` | Estados `ASISTIDA` y `NO_ASISTIO` y registro de asistencia por cita (HU05) |
 
 ## Reglas del equipo
 
