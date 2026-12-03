@@ -46,3 +46,8 @@ Migración `V11__crear_registros_medicos.sql`: tabla `registros_medicos` (pacien
 
 ## Pendiente
 La identificación real del médico (login) y que el médico solo vea a sus propios pacientes.
+
+## Pruebas con Postman
+La colección `postman/HU09_informacion_medica.postman_collection.json` cubre los criterios de aceptación: registrar los cuatro tipos,
+validaciones, versiones e historial, y el acceso restringido. Antes de correrla defina la variable `administradorId` con el id de un
+administrador vigente (HU12); el resto de los datos los crea la carpeta 0. Se corre completa con *Run collection*.
