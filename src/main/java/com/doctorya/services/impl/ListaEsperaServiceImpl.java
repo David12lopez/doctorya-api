@@ -18,9 +18,11 @@ import com.doctorya.entities.Medico;
 import com.doctorya.entities.OfertaListaEspera;
 import com.doctorya.entities.Paciente;
 import com.doctorya.entities.SolicitudListaEspera;
+import com.doctorya.mappers.ListaEsperaMapper;
 import com.doctorya.repositories.IEspecialidadRepository;
 import com.doctorya.repositories.IHorarioLiberadoRepository;
 import com.doctorya.repositories.IPacienteRepository;
+import com.doctorya.repositories.IMedicoEspecialidadRepository;
 import com.doctorya.repositories.IMedicoRepository;
 import com.doctorya.repositories.IOfertaListaEsperaRepository;
 import com.doctorya.repositories.ISolicitudListaEsperaRepository;
@@ -32,6 +34,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
@@ -55,6 +58,9 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
     private final IMedicoRepository medicoRepository;
     private final IEspecialidadRepository especialidadRepository;
     private final INotificacionService notificacionService;
+    private final IMedicoEspecialidadRepository medicoEspecialidadRepository;
+    private final ListaEsperaMapper mapper;
+    private final Clock reloj;
     // Tiempo que tiene el paciente para aceptar o rechazar un horario (criterio 9).
     private final long minutosParaResponder;
 
@@ -65,6 +71,9 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
                               IMedicoRepository medicoRepository,
                               IEspecialidadRepository especialidadRepository,
                               INotificacionService notificacionService,
+                              IMedicoEspecialidadRepository medicoEspecialidadRepository,
+                              ListaEsperaMapper mapper,
+                              Clock reloj,
                               @Value("${listaespera.minutos-para-responder:1440}") long minutosParaResponder) {
         this.solicitudRepository = solicitudRepository;
         this.horarioRepository = horarioRepository;
@@ -73,6 +82,9 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
         this.medicoRepository = medicoRepository;
         this.especialidadRepository = especialidadRepository;
         this.notificacionService = notificacionService;
+        this.medicoEspecialidadRepository = medicoEspecialidadRepository;
+        this.mapper = mapper;
+        this.reloj = reloj;
         this.minutosParaResponder = minutosParaResponder;
     }
 
@@ -98,6 +110,9 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
         Paciente paciente = buscarPaciente(request.getPacienteId());
         Especialidad especialidad = buscarEspecialidad(request.getEspecialidadId());
         Medico medico = request.getMedicoId() == null ? null : buscarMedico(request.getMedicoId());
+        if (medico != null) {
+            validarQueAtiendeLaEspecialidad(medico, especialidad);
+        }
 
         // Un paciente no puede estar dos veces en la misma lista.
         boolean yaInscrito = solicitudRepository
@@ -180,6 +195,7 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
     public HorarioLiberadoResponse registrarHorarioLiberado(HorarioLiberadoRequest request) {
         Medico medico = buscarMedico(request.getMedicoId());
         Especialidad especialidad = buscarEspecialidad(request.getEspecialidadId());
+        validarQueAtiendeLaEspecialidad(medico, especialidad);
         if (horarioRepository.existsByMedico_IdAndFechaHoraAndEstadoIn(
                 medico.getId(), request.getFechaHora(), HORARIO_VIGENTE)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El horario ya fue registrado");
@@ -330,8 +346,14 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
         }
     }
 
+    // Bloquea la fila de la oferta hasta terminar la transaccion: si dos personas (o el job de
+    // vencimiento) responden a la vez, la segunda espera, ve que ya no esta pendiente y recibe 409.
     private OfertaListaEspera buscarOfertaPendiente(Long id) {
-        OfertaListaEspera oferta = buscarOferta(id);
+        if (id == null || id <= 0) {
+            throw datosInvalidos();
+        }
+        OfertaListaEspera oferta = ofertaRepository.buscarParaActualizar(id).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Oferta no encontrada"));
         if (oferta.getEstado() != EstadoOferta.PENDIENTE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "La oferta ya no está disponible");
@@ -389,12 +411,20 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Oferta no encontrada"));
     }
 
+    // La especialidad debe estar asignada al medico (HU11).
+    private void validarQueAtiendeLaEspecialidad(Medico medico, Especialidad especialidad) {
+        if (!medicoEspecialidadRepository.existsByMedico_IdAndEspecialidad_Id(medico.getId(), especialidad.getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "El médico no atiende la especialidad seleccionada");
+        }
+    }
+
     private Long idMedico(Medico medico) {
         return medico == null ? null : medico.getId();
     }
 
     private LocalDateTime ahora() {
-        return LocalDateTime.now();
+        return LocalDateTime.now(reloj);
     }
 
     private ResponseStatusException datosInvalidos() {
@@ -402,37 +432,10 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
     }
 
     private SolicitudListaEsperaResponse convertirSolicitud(SolicitudListaEspera s) {
-        SolicitudListaEsperaResponse r = new SolicitudListaEsperaResponse();
-        r.setId(s.getId());
-        r.setPacienteId(s.getPaciente().getId());
-        r.setPaciente(s.getPaciente().getNombres() + " " + s.getPaciente().getApellidos());
-        r.setDocumentoPaciente(s.getPaciente().getDocumento());
-        r.setEspecialidadId(s.getEspecialidad().getId());
-        r.setEspecialidad(s.getEspecialidad().getNombre());
-        r.setMedicoId(idMedico(s.getMedico()));
-        r.setMedico(s.getMedico() == null ? "Cualquier médico"
-                : s.getMedico().getNombres() + " " + s.getMedico().getApellidos());
-        r.setFechaInscripcion(s.getFechaInscripcion());
-        r.setEstado(s.getEstado().name());
-        r.setPosicion(calcularPosicion(s));
-        r.setFechaRetiro(s.getFechaRetiro());
-        return r;
+        return mapper.aRespuesta(s, calcularPosicion(s));
     }
 
     private OfertaResponse convertirOferta(OfertaListaEspera o) {
-        OfertaResponse r = new OfertaResponse();
-        HorarioLiberado h = o.getHorario();
-        Paciente p = o.getSolicitud().getPaciente();
-        r.setId(o.getId());
-        r.setHorarioId(h.getId());
-        r.setSolicitudId(o.getSolicitud().getId());
-        r.setPaciente(p.getNombres() + " " + p.getApellidos());
-        r.setEspecialidad(h.getEspecialidad().getNombre());
-        r.setMedico(h.getMedico().getNombres() + " " + h.getMedico().getApellidos());
-        r.setFechaHoraCita(h.getFechaHora());
-        r.setFechaLimiteRespuesta(o.getFechaLimite());
-        r.setEstado(o.getEstado().name());
-        r.setCanalNotificacion(o.getCanalNotificacion());
-        return r;
+        return mapper.aRespuesta(o);
     }
 }
