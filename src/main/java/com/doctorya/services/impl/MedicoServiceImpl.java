@@ -138,20 +138,21 @@ public class MedicoServiceImpl implements IMedicoService {
         var paisTelefono = paisTelefonoRepository.findById(request.getPaisTelefonoId())
                 .orElseThrow(this::datosInvalidos);
 
-        // El documento y el registro deben ser unicos, incluso al actualizar.
+        // Los duplicados se buscan también entre médicos inactivos.
         Long id = medico.getId();
         boolean documentoExiste = id == null
                 ? medicoRepository.existsByTipoDocumento_IdAndNumeroDocumento(
                         request.getTipoDocumentoId(), request.getNumeroDocumento())
                 : medicoRepository.existsByTipoDocumento_IdAndNumeroDocumentoAndIdNot(
                         request.getTipoDocumentoId(), request.getNumeroDocumento(), id);
-        boolean registroExiste = id == null
-                ? medicoRepository.existsByRegistroMedico(request.getRegistroMedico())
-                : medicoRepository.existsByRegistroMedicoAndIdNot(request.getRegistroMedico(), id);
-        if (documentoExiste || registroExiste) {
+        if (documentoExiste) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Médico ya existente");
         }
-
+        Long idExcluido = id == null ? 0L : id;
+        medicoRepository.findFirstByRegistroMedicoAndIdNotOrderByIdAsc(request.getRegistroMedico(), idExcluido)
+                .ifPresent(existente -> { throw duplicado("Registro", existente); });
+        medicoRepository.findFirstByCorreoIgnoreCaseAndIdNotOrderByIdAsc(request.getCorreo(), idExcluido)
+                .ifPresent(existente -> { throw duplicado("Correo", existente); });
         medico.setTipoDocumento(tipoDocumento);
         medico.setPaisTelefono(paisTelefono);
         medico.setNombres(request.getNombres());
@@ -161,6 +162,11 @@ public class MedicoServiceImpl implements IMedicoService {
         medico.setTelefono(request.getTelefono());
         medico.setRegistroMedico(request.getRegistroMedico());
         medico.setFormacion(request.getFormacion());
+    }
+
+    private ResponseStatusException duplicado(String campo, Medico existente) {
+        return new ResponseStatusException(HttpStatus.CONFLICT,
+                campo + " ya asociado al médico " + existente.getNombres() + " " + existente.getApellidos());
     }
 
     private ResponseStatusException datosInvalidos() {

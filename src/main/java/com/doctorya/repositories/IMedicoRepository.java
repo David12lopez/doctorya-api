@@ -22,6 +22,8 @@ public interface IMedicoRepository extends JpaRepository<Medico, Long> {
 
     boolean existsByTipoDocumento_IdAndNumeroDocumento(Integer tipoDocumentoId, String numeroDocumento);
     boolean existsByRegistroMedico(String registroMedico);
+    Optional<Medico> findFirstByCorreoIgnoreCaseAndIdNotOrderByIdAsc(String correo, Long id);
+    Optional<Medico> findFirstByRegistroMedicoAndIdNotOrderByIdAsc(String registroMedico, Long id);
 
     // Al editar se excluye al propio medico de la busqueda de duplicados.
     boolean existsByTipoDocumento_IdAndNumeroDocumentoAndIdNot(
