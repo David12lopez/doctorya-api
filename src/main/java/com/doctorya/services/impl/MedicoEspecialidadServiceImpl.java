@@ -71,6 +71,7 @@ public class MedicoEspecialidadServiceImpl implements IMedicoEspecialidadService
         especialidadRepository.findById(especialidadId).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Especialidad no encontrada"));
         return medicoEspecialidadRepository.findByEspecialidad_IdOrderByMedico_IdAsc(especialidadId).stream()
+                .filter(me -> me.getMedico().isActivo())
                 .map(me -> medicoService.consultarPorId(me.getMedico().getId()))
                 .toList();
     }

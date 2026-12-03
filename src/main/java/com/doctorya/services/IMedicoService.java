@@ -20,4 +20,6 @@ public interface IMedicoService {
     MedicoResponse actualizarParcial(Long id, ActualizarMedicoRequest cambios);
 
     void eliminar(Long id);
+
+    void reactivar(Long id);
 }

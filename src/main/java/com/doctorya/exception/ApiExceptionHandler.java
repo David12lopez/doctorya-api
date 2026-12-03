@@ -26,6 +26,11 @@ public class ApiExceptionHandler {
     public ResponseEntity<ErrorResponse> manejarCamposInvalidos(
             MethodArgumentNotValidException exception
     ) {
+        // En citas, cualquier error de fecha usa un único mensaje.
+        if (exception.getBindingResult().getTarget() instanceof com.doctorya.dtos.CrearCitaRequest
+                && exception.getBindingResult().hasFieldErrors("fechaHoraInicio")) {
+            return ResponseEntity.badRequest().body(new ErrorResponse("Fecha inválida"));
+        }
         String mensaje = exception.getBindingResult().getFieldErrors().stream()
                 .map(FieldError::getDefaultMessage)
                 .sorted()
