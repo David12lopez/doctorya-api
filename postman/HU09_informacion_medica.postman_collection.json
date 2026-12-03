@@ -80,7 +80,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('unico', String(Date.now()));"
+                  "pm.collectionVariables.set('unico', String(Date.now()).slice(-10));"
                 ]
               }
             },

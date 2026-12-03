@@ -51,3 +51,4 @@ La identificación real del médico (login) y que el médico solo vea a sus prop
 La colección `postman/HU09_informacion_medica.postman_collection.json` cubre los criterios de aceptación: registrar los cuatro tipos,
 validaciones, versiones e historial, y el acceso restringido. Antes de correrla defina la variable `administradorId` con el id de un
 administrador vigente (HU12); el resto de los datos los crea la carpeta 0. Se corre completa con *Run collection*.
+Si todavía no hay ningún administrador, el primero se asigna sin encabezado: cree un médico y envíe `PUT /api/medicos/{id}/rol` con `{"rolId": 1}`.

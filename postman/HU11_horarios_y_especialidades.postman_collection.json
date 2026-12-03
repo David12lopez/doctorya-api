@@ -88,7 +88,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('unico', String(Date.now()));"
+                  "pm.collectionVariables.set('unico', String(Date.now()).slice(-10));"
                 ]
               }
             },
@@ -303,7 +303,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Responde 200', function () { pm.response.to.have.status(200); });",
-                  "pm.test('Siguen siendo 2', function () { pm.expect(pm.response.json().especialidades.length).to.eql(2); });"
+                  "pm.test('Siguen siendo 2', function () { pm.expect(pm.response.json().length).to.eql(2); });"
                 ]
               }
             }
