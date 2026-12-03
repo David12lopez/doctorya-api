@@ -8,7 +8,10 @@ import com.doctorya.services.PlantillaRecordatorio;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import com.doctorya.services.CitaCancelada;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.mail.MailSendException;
@@ -40,12 +43,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // envian y para provocar fallos.
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:hu04_test;MODE=MySQL;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
+@RecordApplicationEvents
 class RecordatorioCitaApiTests {
 
     private static final String PROCESAR = "/api/recordatorios/procesar";
     private static final String RECORDATORIOS = "/api/citas/{id}/recordatorios";
 
     @Autowired private MockMvc mvc;
+    @Autowired private ApplicationEvents eventos;
     @Autowired private DatosDePrueba datos;
     @Autowired private IRecordatorioCitaRepository recordatorios;
     @Autowired private ICitaRepository citas;
@@ -215,6 +220,8 @@ class RecordatorioCitaApiTests {
 
         Long cita = citaEn(180);
         mvc.perform(patch("/api/citas/{id}/cancelacion", cita)).andExpect(status().isOk());
+        // Cancelar publica el horario liberado para la lista de espera; las cancelaciones rechazadas no.
+        assertThat(eventos.stream(CitaCancelada.class).count()).isEqualTo(1);
         mvc.perform(patch("/api/citas/{id}/cancelacion", cita))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.mensaje").value("La cita ya está cancelada"));
@@ -223,6 +230,7 @@ class RecordatorioCitaApiTests {
         mvc.perform(patch("/api/citas/{id}/cancelacion", pasada))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.mensaje").value("No es posible cancelar una cita que ya pasó"));
+        assertThat(eventos.stream(CitaCancelada.class).count()).isEqualTo(1);
     }
 
     // ---------- Errores de envio (criterio 7) ----------
