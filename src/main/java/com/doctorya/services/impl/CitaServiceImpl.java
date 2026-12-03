@@ -63,7 +63,8 @@ public class CitaServiceImpl implements ICitaService {
             throw e;
         }
         eventos.publishEvent(new com.doctorya.services.CitaAgendada(
-                cita.getCitaId(), paciente.getEmail(), medico.getNombres() + " " + medico.getApellidos(),
+                cita.getCitaId(), paciente.getNombres() + " " + paciente.getApellidos(), paciente.getEmail(),
+                paciente.getTelefono(), medico.getNombres() + " " + medico.getApellidos(),
                 especialidad.getNombre(), cita.getFechaHoraInicio(), duracion));
         return new CrearCitaResponse("Cita agendada",cita.getCitaId());
     }
