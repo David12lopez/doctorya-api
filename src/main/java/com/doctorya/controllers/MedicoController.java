@@ -51,6 +51,12 @@ public class MedicoController {
         return ResponseEntity.ok(new MensajeResponse("Datos actualizados"));
     }
 
+    @PostMapping("/{id}/reactivacion")
+    public ResponseEntity<MensajeResponse> reactivar(@PathVariable("id") Long id) {
+        medicoService.reactivar(id);
+        return ResponseEntity.ok(new MensajeResponse("Médico reactivado"));
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<MensajeResponse> eliminar(@PathVariable("id") Long id) {
         medicoService.eliminar(id);

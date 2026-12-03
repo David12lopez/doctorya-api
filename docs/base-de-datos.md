@@ -20,6 +20,9 @@ ni hay que ejecutar scripts a mano: todos los equipos terminan con el mismo esqu
 | V4 | `V4__pacientes_baja_logica.sql` | Baja lógica de pacientes: columnas `activo` y `fecha_baja` |
 | V5 | `V5__crear_medico_especialidad.sql` | Especialidades de cada médico (HU11) |
 | V6 | `V6__crear_horarios_atencion.sql` | Horarios de atención semanales de cada médico (HU11) |
+| V7 | `V7__crear_tablas_citas_y_estados_cita.sql` | Estados de cita y citas agendadas (HU01) |
+| V8 | `V8__inactivacion_de_medico.sql` | Columna `activo` de médicos (HU01) |
+| V9 | `V9__crear_recordatorios_cita.sql` | Estado `CANCELADA` y recordatorios enviados por cita (HU04) |
 
 ## Reglas del equipo
 

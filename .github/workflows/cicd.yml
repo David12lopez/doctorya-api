@@ -60,21 +60,31 @@ jobs:
           docker compose up -d --build
           curl -sf --retry 60 --retry-delay 5 --retry-all-errors http://localhost:8080/api/bienvenido
 
-      - name: Probar la API de pacientes con JMeter
+      # Ejecuta todos los planes de jmeter/ (uno por historia de usuario) y genera un reporte HTML por plan.
+      - name: Probar la API con JMeter
         run: |
           curl -sL https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-5.6.3.tgz | tar xz
-          apache-jmeter-5.6.3/bin/jmeter -n -t jmeter/Pacientes.jmx -l resultados.jtl
-          if grep ',false,' resultados.jtl; then
-            echo "Hay peticiones de JMeter que fallaron"
-            exit 1
-          fi
+          mkdir -p resultados-jmeter
+          FALLO=0
+          for plan in jmeter/*.jmx; do
+            nombre=$(basename "$plan" .jmx)
+            echo "::group::JMeter $nombre"
+            apache-jmeter-5.6.3/bin/jmeter -n -t "$plan" -JHOST=localhost -JPUERTO=8080 \
+              -l "resultados-jmeter/$nombre.jtl" -e -o "resultados-jmeter/$nombre-html"
+            echo "::endgroup::"
+            if grep ',false,' "resultados-jmeter/$nombre.jtl"; then
+              echo "Hay peticiones de JMeter que fallaron en $nombre"
+              FALLO=1
+            fi
+          done
+          exit $FALLO
 
-      - name: Guardar los resultados de JMeter
+      - name: Guardar los resultados y reportes de JMeter
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: resultados-jmeter
-          path: resultados.jtl
+          path: resultados-jmeter/
           if-no-files-found: ignore
 
       - name: Mostrar los logs si algo fallo
@@ -155,3 +165,31 @@ jobs:
         run: |
           echo "--- primer arranque ---"; tail -n 80 api1.log || true
           echo "--- segundo arranque ---"; tail -n 80 api2.log || true
+
+  despliegue:
+    name: Desplegar en Lightsail
+    needs: [pruebas, integracion, base-de-datos]
+    # Solo cuando algo se integra a main; nunca en los PRs.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SERVER_HOST: ${{ secrets.SERVER_HOST }}
+    steps:
+      - name: Avisar si todavia no hay servidor configurado
+        if: env.SERVER_HOST == ''
+        run: |
+          echo "No hay secretos SERVER_HOST y SERVER_SSH_KEY: se omite el despliegue."
+
+      - name: Actualizar y reconstruir la API en la instancia
+        if: env.SERVER_HOST != ''
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ubuntu
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: cd ~/doctorya-api && git checkout main && git pull origin main && docker compose up -d --build
+
+      - name: Comprobar que la API responde
+        if: env.SERVER_HOST != ''
+        run: curl -sf --retry 40 --retry-delay 5 --retry-all-errors "http://${SERVER_HOST}:8080/api/bienvenido"
