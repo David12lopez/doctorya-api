@@ -54,7 +54,7 @@ Errores (`{"mensaje": "..."}`): `404` cita no encontrada; `409` la cita ya está
 | `recordatorios.horas-anticipacion` | `RECORDATORIOS_HORAS_ANTICIPACION` | `24` |
 | `recordatorios.revision-ms` | `RECORDATORIOS_REVISION_MS` | `300000` (5 min) |
 | `recordatorios.max-intentos` | — | `3` |
-| `recordatorios.correo-remitente` | `MAIL_FROM` | `no-responder@doctorya.com` |
+| `correo.remitente` (comun a todos los correos de la API) | `MAIL_FROM` | `no-responder@doctorya.com` |
 
 ## Pruebas
 
