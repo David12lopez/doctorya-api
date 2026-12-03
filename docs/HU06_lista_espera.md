@@ -73,8 +73,7 @@ Ver [docs/base-de-datos.md](base-de-datos.md).
 - **Módulo de citas**: todavía no existe. Cuando se construya, al cancelar una cita debe llamar a
   `IListaEsperaService.registrarHorarioLiberado(...)`, y al aceptar una oferta debe crear la cita
   con los datos de la oferta (médico, fecha y hora, paciente).
-- **Médico ↔ especialidad**: hoy el médico no tiene especialidad (solo `formacion` en texto libre),
-  así que no se valida que el médico elegido pertenezca a la especialidad.
+- **Médico ↔ especialidad**: desde HU11 el médico tiene especialidades asignadas, y la lista de espera valida que el médico elegido (al inscribirse o al registrar un horario liberado) atienda esa especialidad; si no, responde `400`.
 - **SMS**: el criterio pide correo o SMS; se implementó correo. SMS requiere un proveedor (Twilio, etc.).
 - **Seguridad**: los enlaces de aceptar/rechazar no llevan token; cuando haya autenticación
   conviene validar que quien responde sea el paciente de la oferta.
