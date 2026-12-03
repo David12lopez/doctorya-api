@@ -7,6 +7,8 @@ import com.doctorya.repositories.ICitaRepository;
 import com.doctorya.repositories.IEstadoCitaRepository;
 import com.doctorya.services.ICancelacionCitaService;
 import lombok.RequiredArgsConstructor;
+import com.doctorya.services.CitaCancelada;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +28,7 @@ public class CancelacionCitaServiceImpl implements ICancelacionCitaService {
     private final ICitaRepository citaRepository;
     private final IEstadoCitaRepository estadoRepository;
     private final Clock reloj;
+    private final ApplicationEventPublisher eventos;
 
     @Override
     @Transactional
@@ -45,6 +48,9 @@ public class CancelacionCitaServiceImpl implements ICancelacionCitaService {
         // Libera el espacio del medico: la restriccion uk_cita_slot solo cuenta los valores 1.
         cita.setSlotOcupado(null);
         citaRepository.save(cita);
+        // La lista de espera ofrece el horario liberado despues del commit (LiberacionHorarioPorCancelacion).
+        eventos.publishEvent(new CitaCancelada(cita.getCitaId(), cita.getMedico().getId(),
+                cita.getEspecialidad().getId(), cita.getFechaHoraInicio()));
         return new CitaCanceladaResponse("Cita cancelada", cita.getCitaId(), CANCELADA);
     }
 }
