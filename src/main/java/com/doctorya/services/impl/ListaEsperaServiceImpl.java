@@ -2,6 +2,7 @@ package com.doctorya.services.impl;
 
 import com.doctorya.services.IListaEsperaService;
 import com.doctorya.services.INotificacionService;
+import com.doctorya.services.OfertaListaEsperaCreada;
 import com.doctorya.dtos.EspecialidadResponse;
 import com.doctorya.dtos.HorarioLiberadoRequest;
 import com.doctorya.dtos.HorarioLiberadoResponse;
@@ -28,6 +29,7 @@ import com.doctorya.repositories.IOfertaListaEsperaRepository;
 import com.doctorya.repositories.ISolicitudListaEsperaRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -61,6 +63,7 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
     private final IMedicoEspecialidadRepository medicoEspecialidadRepository;
     private final ListaEsperaMapper mapper;
     private final Clock reloj;
+    private final ApplicationEventPublisher eventos;
     // Tiempo que tiene el paciente para aceptar o rechazar un horario (criterio 9).
     private final long minutosParaResponder;
 
@@ -74,6 +77,7 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
                               IMedicoEspecialidadRepository medicoEspecialidadRepository,
                               ListaEsperaMapper mapper,
                               Clock reloj,
+                              ApplicationEventPublisher eventos,
                               @Value("${listaespera.minutos-para-responder:1440}") long minutosParaResponder) {
         this.solicitudRepository = solicitudRepository;
         this.horarioRepository = horarioRepository;
@@ -85,6 +89,7 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
         this.medicoEspecialidadRepository = medicoEspecialidadRepository;
         this.mapper = mapper;
         this.reloj = reloj;
+        this.eventos = eventos;
         this.minutosParaResponder = minutosParaResponder;
     }
 
@@ -319,11 +324,11 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
         oferta.setFechaEnvio(ahora());
         oferta.setFechaLimite(limite);
         oferta.setEstado(EstadoOferta.PENDIENTE);
-        oferta.setCanalNotificacion(INotificacionService.CANAL_SIMULADA);
+        oferta.setCanalNotificacion(notificacionService.canalPrevisto());
         // Se guarda primero para que el mensaje lleve el numero de la oferta.
         oferta = ofertaRepository.saveAndFlush(oferta);
-        oferta.setCanalNotificacion(notificacionService.notificarHorarioDisponible(oferta));
-        oferta = ofertaRepository.saveAndFlush(oferta);
+        // El aviso sale despues del commit (EnvioOfertaListaEspera), no dentro de la transaccion.
+        eventos.publishEvent(new OfertaListaEsperaCreada(oferta.getId()));
 
         solicitud.setEstado(EstadoSolicitud.NOTIFICADO);
         solicitudRepository.saveAndFlush(solicitud);

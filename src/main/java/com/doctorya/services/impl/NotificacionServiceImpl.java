@@ -35,6 +35,11 @@ public class NotificacionServiceImpl implements INotificacionService {
         this.remitente = remitente;
     }
 
+    @Override
+    public String canalPrevisto() {
+        return mailSender.getIfAvailable() != null ? CANAL_EMAIL : CANAL_SIMULADA;
+    }
+
     // Devuelve el canal usado para dejarlo registrado en la oferta.
     @Override
     public String notificarHorarioDisponible(OfertaListaEspera oferta) {
