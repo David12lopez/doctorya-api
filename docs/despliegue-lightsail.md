@@ -21,12 +21,17 @@ adaptado a este repositorio: la rama es `main` y la carpeta del servidor es `~/d
 
 ## 2. Crear la instancia de Lightsail
 1. En la consola de AWS busca **Lightsail** y pulsa **Create instance**.
-2. Ubicación: **Virginia, Zone A (us-east-1a)**. Plataforma: **Linux/Unix**. Blueprint: **OS Only → Ubuntu 24.04 LTS**.
+2. Ubicación: **Ohio, Zone A (us-east-2a)**. Con el plan gratuito de AWS la cuenta solo puede crear recursos en Ohio (la consola lo avisa); en Virginia la organización de AWS lo bloquea. Plataforma: **Linux/Unix**. Blueprint: **OS Only → Ubuntu 24.04 LTS**.
 3. Plan: pestaña **Dual-stack** → **7 USD/mes** (1 GB de RAM, 2 vCPU, 40 GB). Se cobra por hora.
 4. Nombre: `doctorya-api`. Deja sin marcar los snapshots automáticos (se cobran aparte).
 5. En *SSH key* pulsa **Create custom key**, nómbrala `doctorya-api-key` y **descarga el `.pem`** (solo se descarga una vez; guárdalo fuera del repositorio).
 6. **Create instance**. Cuando diga *Running* copia la **Public IPv4**.
 7. En la instancia → **Networking → IPv4 Firewall → Add rule**: *Custom*, TCP, puerto **8080**. No restrinjas el puerto 22 (SSH) a tu IP: las máquinas de GitHub cambian de IP en cada ejecución.
+
+### Alternativa: dejar el servidor listo con el script de inicio
+En el paso de *Advanced settings → Launch script* se puede pegar un script que hace todo el paso 3 solo (Docker, swap, clonar el repositorio,
+`.env` con una clave generada en el servidor y `docker compose up`). Así se levantó la instancia de este proyecto. El progreso queda en
+`/var/log/doctorya-setup.log` dentro del servidor, y termina con la línea `DOCTORYA-SETUP-TERMINADO`.
 
 ## 3. Preparar la instancia (una sola vez)
 Conéctate con el botón **Connect using SSH** de Lightsail (o `ssh -i doctorya-api-key.pem ubuntu@IP`) y ejecuta:
@@ -72,12 +77,12 @@ En el repositorio: **Settings → Secrets and variables → Actions → New repo
 | Nombre | Valor |
 |---|---|
 | `SERVER_HOST` | La IP pública de la instancia, por ejemplo `3.85.12.34` |
-| `SERVER_SSH_KEY` | **Todo** el contenido del archivo `.pem`, incluidas las líneas `-----BEGIN…` y `-----END…` |
+| `SERVER_SSH_KEY` | **Todo** el contenido de la llave privada de despliegue, incluidas las líneas `-----BEGIN…` y `-----END…` |
 
 Para copiar la llave completa al portapapeles en Windows (PowerShell):
 
 ```powershell
-Get-Content "$env:USERPROFILE\Downloads\doctorya-api-key.pem" -Raw | Set-Clipboard
+Get-Content "$env:USERPROFILE\.ssh\doctorya-deploy-key" -Raw | Set-Clipboard
 ```
 
 Los secretos nunca se escriben en el repositorio, en un PR ni en el chat.
@@ -98,3 +103,21 @@ Los secretos nunca se escriben en el repositorio, en un PR ni en el chat.
 
 ## Al terminar el curso
 Borra la instancia desde la consola de Lightsail para que no siga cobrando.
+
+## Llave exclusiva para el despliegue (recomendado)
+En lugar de entregar el `.pem` que descarga Lightsail (la llave de administración de la instancia), se genera una llave aparte solo para GitHub Actions:
+
+```bash
+ssh-keygen -t ed25519 -N "" -f ~/.ssh/doctorya-deploy-key -C "github-actions-doctorya-deploy"
+# agregar la llave PUBLICA (.pub) al servidor:
+cat ~/.ssh/doctorya-deploy-key.pub | ssh -i ~/.ssh/doctorya-api-key.pem ubuntu@IP "cat >> ~/.ssh/authorized_keys"
+```
+
+El contenido de la llave **privada** (`doctorya-deploy-key`, sin `.pub`) es el que va en el secreto `SERVER_SSH_KEY`. Si algún día se filtra, basta quitar su
+línea de `~/.ssh/authorized_keys` en el servidor, sin tocar la llave principal.
+
+## Avisos
+- La API queda publicada por HTTP, sin certificado, y **todavía no tiene autenticación**: cualquiera que conozca la IP puede consultar y modificar datos. Usar solo datos de prueba.
+- El puerto 22 queda abierto a cualquier IP porque las máquinas de GitHub cambian de dirección en cada ejecución; por eso se usa una llave dedicada y no contraseña.
+- MySQL no se publica hacia internet: solo escucha en `127.0.0.1` dentro del servidor.
+
