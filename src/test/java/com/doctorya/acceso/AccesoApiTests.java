@@ -450,4 +450,60 @@ class AccesoApiTests {
         // aqui se comprueba que borrar al profesional nunca toca la auditoria.
         org.junit.jupiter.api.Assertions.assertEquals(registros, auditoria.count());
     }
+
+    // HU12: un medico dado de baja (activo = false) no puede administrar ni cuenta como administrador.
+
+    private void darDeBaja(Long medicoId) {
+        Medico m = medicos.findById(medicoId).orElseThrow();
+        m.setActivo(false);
+        medicos.saveAndFlush(m);
+    }
+
+    @Test
+    void unAdministradorDadoDeBajaComoMedicoNoPuedeGestionarPermisos() throws Exception {
+        Long admin = crearAdministrador();
+        Long otro = crearMedico();
+        asignarRol(otro, ADMINISTRADOR, admin).andExpect(status().isOk());
+        Long medico = crearMedico();
+        darDeBaja(otro);
+
+        asignarRol(medico, MEDICO, otro)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.mensaje").value("Solo un administrador activo puede gestionar permisos"));
+        cambiarAcceso(medico, true, otro).andExpect(status().isForbidden());
+        asignarRol(medico, MEDICO, admin).andExpect(status().isOk());
+    }
+
+    @Test
+    void unAdministradorDadoDeBajaNoCuentaParaLaReglaDelUltimoAdministrador() throws Exception {
+        Long admin = crearAdministrador();
+        Long otro = crearMedico();
+        asignarRol(otro, ADMINISTRADOR, admin).andExpect(status().isOk());
+        darDeBaja(otro);
+
+        cambiarAcceso(admin, false, admin)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje").value("Debe existir al menos un administrador activo"));
+        asignarRol(admin, MEDICO, admin).andExpect(status().isConflict());
+    }
+
+    @Test
+    void sinAdministradoresVigentesSePuedeArrancarUnoNuevoSinEncabezado() throws Exception {
+        Long admin = crearAdministrador();
+        darDeBaja(admin);
+        Long nuevo = crearMedico();
+
+        asignarRol(nuevo, ADMINISTRADOR, null).andExpect(status().isOk());
+        asignarRol(crearMedico(), MEDICO, nuevo).andExpect(status().isOk());
+    }
+
+    @Test
+    void desactivarUnAdministradorDadoDeBajaEsPosibleHabiendoOtroVigente() throws Exception {
+        Long admin = crearAdministrador();
+        Long otro = crearMedico();
+        asignarRol(otro, ADMINISTRADOR, admin).andExpect(status().isOk());
+        darDeBaja(otro);
+
+        cambiarAcceso(otro, false, admin).andExpect(status().isOk());
+    }
 }

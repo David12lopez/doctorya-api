@@ -3,6 +3,7 @@
 B=http://localhost:8081/api
 J='Content-Type: application/json'
 OK=0; KO=0
+CORRIDA=$(date +%s)   # hace unicos documento, correo y registro: DELETE /medicos es una baja logica
 
 # req METODO URL [cuerpo] [admin]  -> imprime "codigo|cuerpo"
 req() {
@@ -19,7 +20,7 @@ check() { # id descripcion esperado obtenido
 code() { echo "${1%%|*}"; }
 body() { echo "${1#*|}"; }
 nueva() {
-  curl -s -X POST $B/medicos -H "$J" -d "{\"nombres\":\"Prueba$1\",\"apellidos\":\"Hu12\",\"tipoDocumentoId\":1,\"numeroDocumento\":\"9900$1\",\"correo\":\"p$1@ejemplo.com\",\"paisTelefonoId\":1,\"telefono\":\"300000000$1\",\"registroMedico\":\"PR-$1\",\"formacion\":\"x\"}" | sed -E 's/.*"id":([0-9]+).*/\1/'
+  curl -s -X POST $B/medicos -H "$J" -d "{\"nombres\":\"Prueba$1\",\"apellidos\":\"Hu12\",\"tipoDocumentoId\":1,\"numeroDocumento\":\"99${CORRIDA}$1\",\"correo\":\"p${CORRIDA}$1@ejemplo.com\",\"paisTelefonoId\":1,\"telefono\":\"300000000$1\",\"registroMedico\":\"PR-${CORRIDA}-$1\",\"formacion\":\"x\"}" | sed -E 's/.*"id":([0-9]+).*/\1/'
 }
 nauditoria() { curl -s "$B/auditoria/permisos" | grep -o '"id"' | wc -l; }
 fuga() { echo "$1" | grep -qiE "exception|sql|at com\.|org\.springframework|stacktrace|jdbc" && echo 1 || echo 0; }
@@ -82,12 +83,12 @@ for p in "GET /medicos/abc/acceso" "GET /medicos/999999/acceso" "PUT /medicos/$M
   [ "$(fuga "$(body "$(req $1 $2 "$cuerpo" 1)")")" == "1" ] && f=1
 done
 check T61-7 "errores sin detalles internos" 0 "$f"
-req PUT /medicos/$M5/rol '{"rolId":2}' 1 >/dev/null
+req PUT /medicos/$M5/rol '{"rolId":1}' 1 >/dev/null   # el medico 5 es administrador antes de la baja
 a=$(nauditoria)
 r=$(req DELETE /medicos/$M5); c=$(code "$r"); case "$c" in 200|204) g=ok;; *) g=$c;; esac
-check T61-8a "eliminar medico con acceso" ok "$g"
-check T61-8b "auditoria conservada tras borrar al medico" "$a" "$(nauditoria)"
-r=$(req GET /medicos/$M5/acceso); check T61-8c "el medico borrado ya no existe" 404 "$(code "$r")"
+check T61-8a "dar de baja a un medico con acceso" ok "$g"
+check T61-8b "auditoria conservada tras la baja del medico" "$a" "$(nauditoria)"
+r=$(req PUT /medicos/$M4/rol '{"rolId":2}' $M5); check T61-8c "un medico dado de baja no puede gestionar permisos" 403 "$(code "$r")"
 # Concurrencia: dos administradores activos se desactivan a la vez
 for i in 1 2 3 4 5; do
   req PATCH /medicos/1/acceso '{"activo":true}' $M3 >/dev/null; req PATCH /medicos/$M3/acceso '{"activo":true}' 1 >/dev/null

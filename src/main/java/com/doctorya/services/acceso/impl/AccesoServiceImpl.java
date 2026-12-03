@@ -73,7 +73,7 @@ public class AccesoServiceImpl implements IAccesoService {
         // Cuando todavia no hay administradores, el primero se puede asignar sin identificar a nadie.
         boolean primerAdministrador = administradorId == null
                 && esAdministrador(nuevo)
-                && accesoRepository.countByRol_NombreAndActivoTrue(ROL_ADMINISTRADOR) == 0;
+                && accesoRepository.contarAdministradoresVigentesExcepto(ROL_ADMINISTRADOR, medicoId) == 0;
         if (!primerAdministrador) {
             verificarAdministrador(administradorId);
         }
@@ -85,7 +85,7 @@ public class AccesoServiceImpl implements IAccesoService {
 
         if (existente.isPresent() && existente.get().isActivo()
                 && esAdministrador(existente.get().getRol()) && !esAdministrador(nuevo)) {
-            exigirOtroAdministradorActivo();
+            exigirOtroAdministradorActivo(medicoId);
         }
 
         AccesoMedico acceso = existente.orElseGet(() -> {
@@ -116,7 +116,7 @@ public class AccesoServiceImpl implements IAccesoService {
             return mensaje;
         }
         if (!activo && esAdministrador(acceso.getRol())) {
-            exigirOtroAdministradorActivo();
+            exigirOtroAdministradorActivo(medicoId);
         }
 
         acceso.setActivo(activo);
@@ -153,20 +153,21 @@ public class AccesoServiceImpl implements IAccesoService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Se requiere el identificador del administrador");
         }
-        if (!accesoRepository.existsByMedicoIdAndRol_NombreAndActivoTrue(administradorId, ROL_ADMINISTRADOR)) {
+        // Debe ser administrador con acceso activo y no estar dado de baja como medico.
+        if (!accesoRepository.esAdministradorVigente(administradorId, ROL_ADMINISTRADOR)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Solo un administrador activo puede gestionar permisos");
         }
     }
 
-    // El cambio en curso deja de contar al administrador actual; debe quedar al menos otro.
     // Debe ser lo primero que hace una operacion que cambia roles o accesos: ver IRolRepository.bloquearPorNombre.
     private void bloquearAdministradores() {
         rolRepository.bloquearPorNombre(ROL_ADMINISTRADOR);
     }
 
-    private void exigirOtroAdministradorActivo() {
-        if (accesoRepository.countByRol_NombreAndActivoTrue(ROL_ADMINISTRADOR) <= 1) {
+    // El cambio en curso deja de contar a este administrador; debe quedar al menos otro vigente.
+    private void exigirOtroAdministradorActivo(Long medicoId) {
+        if (accesoRepository.contarAdministradoresVigentesExcepto(ROL_ADMINISTRADOR, medicoId) < 1) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Debe existir al menos un administrador activo");
         }

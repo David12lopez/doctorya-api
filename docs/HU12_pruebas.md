@@ -1,6 +1,6 @@
 # HU12 - Pruebas de acceso y protección de información (T-60 y T-61)
 
-Fecha de ejecución: 2026-12-02. Entorno: API en Docker (`docker compose`) con MySQL 8.4 y las 7 migraciones de Flyway.
+Fecha de ejecución: 2026-12-03. Entorno: API en Docker (`docker compose`) con MySQL 8.4 y las 10 migraciones de Flyway (V1–V10).
 
 ## Alcance y límites
 
@@ -14,9 +14,9 @@ Fecha de ejecución: 2026-12-02. Entorno: API en Docker (`docker compose`) con M
 ## Cómo repetirlas
 
 1. Con la API arriba y la base con el médico 1 (`ADMINISTRADOR`, activo) y el médico 2 (`MEDICO`, activo).
-2. `bash docs/HU12_pruebas_api.sh`. Crea médicos temporales y los borra al terminar.
+2. `bash docs/HU12_pruebas_api.sh`. Crea médicos temporales con documento y correo únicos por corrida, así que se puede repetir. Como `DELETE /medicos` es una baja lógica, esos médicos quedan inactivos.
 
-Además hay 17 pruebas automáticas en `AccesoApiTests` (`./mvnw test`); la suite completa tiene 114.
+Además hay 21 pruebas automáticas en `AccesoApiTests` (`./mvnw test`); la suite completa tiene 183.
 
 ## Resultados T-60 (acceso)
 
@@ -33,15 +33,15 @@ Además hay 17 pruebas automáticas en `AccesoApiTests` (`./mvnw test`); la suit
 | T60-9 | segundo primer administrador sin encabezado | esperado 400, obtenido 400 | Pasó |
 | T60-10 | desactivar a un administrador habiendo otro activo | esperado 200, obtenido 200 | Pasó |
 | T60-11a | mismo rol otra vez: respuesta | esperado 200, obtenido 200 | Pasó |
-| T60-11b | mismo rol otra vez: sin registro nuevo en auditoria | esperado 132, obtenido 132 | Pasó |
+| T60-11b | mismo rol otra vez: sin registro nuevo en auditoria | esperado 26, obtenido 26 | Pasó |
 
 ## Resultados T-61 (protección de la información)
 
 | Id | Prueba | Esperado y obtenido | Estado |
 |---|---|---|---|
-| T61-1a | cambio valido agrega un registro | esperado 133, obtenido 133 | Pasó |
+| T61-1a | cambio valido agrega un registro | esperado 27, obtenido 27 | Pasó |
 | T61-1b | registro con quien, cuando, valor anterior y nuevo | esperado ok, obtenido ok | Pasó |
-| T61-2a | intentos rechazados no dejan rastro | esperado 133, obtenido 133 | Pasó |
+| T61-2a | intentos rechazados no dejan rastro | esperado 27, obtenido 27 | Pasó |
 | T61-2b | intentos rechazados no alteran datos | esperado ok, obtenido ok | Pasó |
 | T61-3 | PUT /auditoria/permisos no existe | esperado 405, obtenido 405 | Pasó |
 | T61-3 | DELETE /auditoria/permisos no existe | esperado 405, obtenido 405 | Pasó |
@@ -64,9 +64,9 @@ Además hay 17 pruebas automáticas en `AccesoApiTests` (`./mvnw test`); la suit
 | T61-6 | cuerpo '{"rolId":-3}' sin error 500 | esperado ok, obtenido ok | Pasó |
 | T61-6 | cuerpo '{"rolId":2,"extra":"x","admin":true}' sin error 500 | esperado ok, obtenido ok | Pasó |
 | T61-7 | errores sin detalles internos | esperado 0, obtenido 0 | Pasó |
-| T61-8a | eliminar medico con acceso | esperado ok, obtenido ok | Pasó |
-| T61-8b | auditoria conservada tras borrar al medico | esperado 135, obtenido 135 | Pasó |
-| T61-8c | el medico borrado ya no existe | esperado 404, obtenido 404 | Pasó |
+| T61-8a | dar de baja a un medico con acceso | esperado ok, obtenido ok | Pasó |
+| T61-8b | auditoria conservada tras la baja del medico | esperado 29, obtenido 29 | Pasó |
+| T61-8c | un medico dado de baja no puede gestionar permisos | esperado 403, obtenido 403 | Pasó |
 | T61-9 | concurrencia, intento 1: queda al menos un administrador activo | esperado ok, obtenido ok | Pasó |
 | T61-9 | concurrencia, intento 2: queda al menos un administrador activo | esperado ok, obtenido ok | Pasó |
 | T61-9 | concurrencia, intento 3: queda al menos un administrador activo | esperado ok, obtenido ok | Pasó |
@@ -90,6 +90,20 @@ La prueba T61-9 desactiva a la vez a los dos únicos administradores, cada uno c
 
 - `GET /medicos/1;DROP TABLE medicos/acceso` responde 200: Spring descarta lo que va después de `;` en la ruta y
   atiende el médico 1. No ejecuta SQL; la tabla `medicos` sigue intacta.
+- Dar de baja a un médico no elimina su registro de acceso (antes se borraba en cascada); la auditoría tampoco se toca.
 - Los cambios de rol repetidos (mismo rol) responden 200 pero no generan registro de auditoría.
 - Un administrador inactivo no puede reactivarse a sí mismo. Si todos quedaran inactivos, se recupera asignando el rol
   administrador a otro profesional sin encabezado (arranque del primer administrador).
+
+## Hallazgo corregido: médicos dados de baja
+
+`main` cambió `DELETE /medicos/{id}` a una **baja lógica** (`medicos.activo = false`). Mi regla de administrador solo miraba
+`acceso_medico.activo`, así que un administrador dado de baja como médico seguía pudiendo gestionar permisos y contaba
+para la regla del último administrador.
+
+- **Corrección:** un administrador es "vigente" si su acceso está activo **y** el médico no está dado de baja
+  (`IAccesoMedicoRepository.esAdministradorVigente` y `contarAdministradoresVigentesExcepto`).
+- **Efecto:** un administrador dado de baja recibe 403, no cuenta como "otro administrador" y, si no queda ninguno
+  vigente, se puede arrancar uno nuevo sin encabezado. La prueba T61-8c y 4 pruebas automáticas lo cubren.
+- **Pendiente de decidir con el equipo:** al dar de baja al último administrador, la plataforma queda sin ninguno vigente
+  hasta que se arranque otro. La baja la implementa `MedicoServiceImpl`, que no se modificó.
