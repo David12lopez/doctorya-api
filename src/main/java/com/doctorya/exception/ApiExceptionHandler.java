@@ -52,7 +52,20 @@ public class ApiExceptionHandler {
                 .body(new ErrorResponse("Datos inválidos"));
     }
 
-    // Conserva el estado y el mensaje definidos por el servicio.
+    // Errores de negocio de los servicios: el tipo de excepcion define el codigo HTTP.
+    @ExceptionHandler(NegocioException.class)
+    public ResponseEntity<ErrorResponse> manejarNegocio(NegocioException exception) {
+        HttpStatus estado = switch (exception) {
+            case RecursoNoEncontradoException e -> HttpStatus.NOT_FOUND;
+            case SolicitudInvalidaException e -> HttpStatus.BAD_REQUEST;
+            case ConflictoException e -> HttpStatus.CONFLICT;
+            case AccesoDenegadoException e -> HttpStatus.FORBIDDEN;
+            case NoAutenticadoException e -> HttpStatus.UNAUTHORIZED;
+        };
+        return ResponseEntity.status(estado).body(new ErrorResponse(exception.getMessage()));
+    }
+
+    // Errores con estado propio lanzados por Spring u otras capas web.
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ErrorResponse> manejarErrorDeNegocio(
             ResponseStatusException exception

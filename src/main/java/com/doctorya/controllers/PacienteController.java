@@ -1,6 +1,8 @@
 package com.doctorya.controllers;
 
-import com.doctorya.entities.Paciente;
+import com.doctorya.dtos.PacienteParcialRequest;
+import com.doctorya.dtos.PacienteRequest;
+import com.doctorya.dtos.PacienteResponse;
 import com.doctorya.services.IPacienteService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -18,32 +20,32 @@ public class PacienteController {
     private final IPacienteService pacienteService;
 
     @GetMapping
-    public List<Paciente> findAll() {
+    public List<PacienteResponse> findAll() {
         return pacienteService.findAll();
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Paciente> findById(@PathVariable Integer id) {
+    public ResponseEntity<PacienteResponse> findById(@PathVariable Integer id) {
         return ResponseEntity.ok(pacienteService.findById(id));
     }
 
     @PostMapping
-    public ResponseEntity<Paciente> save(@Valid @RequestBody Paciente paciente) {
+    public ResponseEntity<PacienteResponse> save(@Valid @RequestBody PacienteRequest paciente) {
         return ResponseEntity.status(HttpStatus.CREATED).body(pacienteService.save(paciente));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Paciente> update(@PathVariable Integer id, @Valid @RequestBody Paciente paciente) {
+    public ResponseEntity<PacienteResponse> update(@PathVariable Integer id, @Valid @RequestBody PacienteRequest paciente) {
         return ResponseEntity.ok(pacienteService.update(id, paciente));
     }
 
     @PatchMapping("/{id}")
-    public ResponseEntity<Paciente> patch(@PathVariable Integer id, @RequestBody Paciente paciente) {
-        return ResponseEntity.ok(pacienteService.patch(id, paciente));
+    public ResponseEntity<PacienteResponse> patch(@PathVariable Integer id, @RequestBody PacienteParcialRequest cambios) {
+        return ResponseEntity.ok(pacienteService.patch(id, cambios));
     }
 
     @PostMapping("/{id}/reactivacion")
-    public ResponseEntity<Paciente> reactivar(@PathVariable Integer id) {
+    public ResponseEntity<PacienteResponse> reactivar(@PathVariable Integer id) {
         return ResponseEntity.ok(pacienteService.reactivar(id));
     }
 

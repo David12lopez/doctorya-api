@@ -33,10 +33,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.mockito.ArgumentCaptor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.web.server.ResponseStatusException;
+import com.doctorya.exception.SolicitudInvalidaException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -404,7 +403,7 @@ class ListaEsperaApiTests {
         inscribir(crearPaciente("Ana", "111111"), MEDICINA_GENERAL, null);
         Long ofertaId = liberarHorario(medicoA, MEDICINA_GENERAL, 3);
         when(citaService.crearCita(any())).thenThrow(
-                new ResponseStatusException(HttpStatus.BAD_REQUEST, "Horario no disponible, seleccione otro"));
+                new SolicitudInvalidaException("Horario no disponible, seleccione otro"));
 
         mvc.perform(post("/api/listas-espera/ofertas/{id}/aceptar", ofertaId))
                 .andExpect(status().isBadRequest())

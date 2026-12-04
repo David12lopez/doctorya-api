@@ -16,10 +16,12 @@ import com.doctorya.repositories.acceso.IRolRepository;
 import com.doctorya.repositories.IMedicoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import com.doctorya.exception.AccesoDenegadoException;
+import com.doctorya.exception.ConflictoException;
+import com.doctorya.exception.RecursoNoEncontradoException;
+import com.doctorya.exception.SolicitudInvalidaException;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -67,7 +69,7 @@ public class AccesoServiceImpl implements IAccesoService {
         bloquearAdministradores();
         verificarMedico(medicoId);
         Rol nuevo = rolRepository.findById(rolId).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Rol no encontrado"));
+                new RecursoNoEncontradoException("Rol no encontrado"));
         Optional<AccesoMedico> existente = accesoRepository.findById(medicoId);
 
         // Cuando todavia no hay administradores, el primero se puede asignar sin identificar a nadie.
@@ -109,7 +111,7 @@ public class AccesoServiceImpl implements IAccesoService {
         verificarMedico(medicoId);
         verificarAdministrador(administradorId);
         AccesoMedico acceso = accesoRepository.findById(medicoId).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.CONFLICT, "El profesional no tiene un rol asignado"));
+                new ConflictoException("El profesional no tiene un rol asignado"));
 
         String mensaje = activo ? "Acceso activado" : "Acceso desactivado";
         if (acceso.isActivo() == activo) {
@@ -140,23 +142,21 @@ public class AccesoServiceImpl implements IAccesoService {
 
     private void verificarMedico(Long medicoId) {
         if (medicoId == null || medicoId <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Datos inválidos");
+            throw new SolicitudInvalidaException("Datos inválidos");
         }
         if (!medicoRepository.existsById(medicoId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Médico no encontrado");
+            throw new RecursoNoEncontradoException("Médico no encontrado");
         }
     }
 
     // Provisional: mientras no haya login, el administrador llega en el encabezado X-Administrador-Id.
     private void verificarAdministrador(Long administradorId) {
         if (administradorId == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Se requiere el identificador del administrador");
+            throw new SolicitudInvalidaException("Se requiere el identificador del administrador");
         }
         // Debe ser administrador con acceso activo y no estar dado de baja como medico.
         if (!accesoRepository.esAdministradorVigente(administradorId, ROL_ADMINISTRADOR)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Solo un administrador activo puede gestionar permisos");
+            throw new AccesoDenegadoException("Solo un administrador activo puede gestionar permisos");
         }
     }
 
@@ -168,8 +168,7 @@ public class AccesoServiceImpl implements IAccesoService {
     // El cambio en curso deja de contar a este administrador; debe quedar al menos otro vigente.
     private void exigirOtroAdministradorActivo(Long medicoId) {
         if (accesoRepository.contarAdministradoresVigentesExcepto(ROL_ADMINISTRADOR, medicoId) < 1) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Debe existir al menos un administrador activo");
+            throw new ConflictoException("Debe existir al menos un administrador activo");
         }
     }
 

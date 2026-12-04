@@ -1,5 +1,6 @@
 package com.doctorya.services.asistencia.impl;
 
+import com.doctorya.entities.TipoEstadoCita;
 import com.doctorya.dtos.asistencia.AsistenciaRegistradaResponse;
 import com.doctorya.dtos.asistencia.CitaDelDiaResponse;
 import com.doctorya.dtos.asistencia.HistorialAsistenciaResponse;
@@ -20,18 +21,17 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import com.doctorya.exception.AccesoDenegadoException;
+import com.doctorya.exception.ConflictoException;
+import com.doctorya.exception.RecursoNoEncontradoException;
+import com.doctorya.exception.SolicitudInvalidaException;
 
 @Service
 @RequiredArgsConstructor
 public class AsistenciaServiceImpl implements IAsistenciaService {
 
-    private static final int ESTADO_ASISTIDA = 3;
-    private static final int ESTADO_NO_ASISTIO = 4;
-    private static final String CANCELADA = "CANCELADA";
     private static final String PERMISO_VER_AGENDA = "AGENDA_VER";
     private static final String PERMISO_ADMINISTRAR_MEDICOS = "MEDICO_ADMINISTRAR";
 
@@ -60,34 +60,31 @@ public class AsistenciaServiceImpl implements IAsistenciaService {
     @Transactional
     public AsistenciaRegistradaResponse registrar(Long citaId, Long medicoId, RegistrarAsistenciaRequest request) {
         if (citaId == null || citaId <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ID de cita inválido");
+            throw new SolicitudInvalidaException("ID de cita inválido");
         }
         if (medicoId == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Se requiere el identificador del médico");
+            throw new SolicitudInvalidaException("Se requiere el identificador del médico");
         }
         // Se bloquea la cita: dos registros simultaneos se serializan y el segundo ve el estado ya cambiado.
         Cita cita = asistencias.bloquearCita(citaId).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Cita no encontrada"));
+                new RecursoNoEncontradoException("Cita no encontrada"));
 
         if (!cita.getMedico().getId().equals(medicoId) || !cita.getMedico().isActivo()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Solo el médico de la cita puede registrar la asistencia");
+            throw new AccesoDenegadoException("Solo el médico de la cita puede registrar la asistencia");
         }
-        if (CANCELADA.equals(cita.getEstado().getNombre())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "No se puede registrar la asistencia de una cita cancelada");
+        if (TipoEstadoCita.CANCELADA.es(cita.getEstado())) {
+            throw new ConflictoException("No se puede registrar la asistencia de una cita cancelada");
         }
-        if (asistencias.existsByCita_CitaId(citaId) || cita.getEstado().getId() != 1) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "La asistencia de esta cita ya fue registrada");
+        if (asistencias.existsByCita_CitaId(citaId) || !TipoEstadoCita.AGENDADA.es(cita.getEstado())) {
+            throw new ConflictoException("La asistencia de esta cita ya fue registrada");
         }
         LocalDateTime ahora = LocalDateTime.now(reloj);
         if (cita.getFechaHoraInicio().isAfter(ahora)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "No se puede registrar la asistencia de una cita que aún no ha comenzado");
+            throw new ConflictoException("No se puede registrar la asistencia de una cita que aún no ha comenzado");
         }
 
         boolean asistio = Asistencia.ASISTIO.equals(request.resultado());
-        EstadoCita nuevoEstado = estados.findById(asistio ? ESTADO_ASISTIDA : ESTADO_NO_ASISTIO).orElseThrow(() ->
+        EstadoCita nuevoEstado = estados.findById((asistio ? TipoEstadoCita.ASISTIDA : TipoEstadoCita.NO_ASISTIO).getId()).orElseThrow(() ->
                 new IllegalStateException("Faltan los estados ASISTIDA y NO_ASISTIO en el catálogo de citas"));
 
         Asistencia registro = new Asistencia();
@@ -112,12 +109,10 @@ public class AsistenciaServiceImpl implements IAsistenciaService {
         verificarAutorizadoParaConsultar(medicoId, solicitanteId);
         verificarMedico(medicoId);
         if (desde != null && hasta != null && desde.isAfter(hasta)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "La fecha inicial no puede ser posterior a la final");
+            throw new SolicitudInvalidaException("La fecha inicial no puede ser posterior a la final");
         }
         if (resultado != null && !List.of(Asistencia.ASISTIO, Asistencia.NO_ASISTIO, SIN_REGISTRAR).contains(resultado)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "El resultado debe ser ASISTIO, NO_ASISTIO o SIN_REGISTRAR");
+            throw new SolicitudInvalidaException("El resultado debe ser ASISTIO, NO_ASISTIO o SIN_REGISTRAR");
         }
         // Solo citas anteriores: nunca despues del momento actual.
         LocalDateTime ahora = LocalDateTime.now(reloj);
@@ -155,24 +150,22 @@ public class AsistenciaServiceImpl implements IAsistenciaService {
     // ademas MEDICO_ADMINISTRAR.
     private void verificarAutorizadoParaConsultar(Long medicoId, Long solicitanteId) {
         if (solicitanteId == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Se requiere el identificador del médico");
+            throw new SolicitudInvalidaException("Se requiere el identificador del médico");
         }
         if (!accesos.tienePermiso(solicitanteId, PERMISO_VER_AGENDA)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "No tiene permiso para consultar la asistencia de las citas");
+            throw new AccesoDenegadoException("No tiene permiso para consultar la asistencia de las citas");
         }
         if (!solicitanteId.equals(medicoId) && !accesos.tienePermiso(solicitanteId, PERMISO_ADMINISTRAR_MEDICOS)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Solo puede consultar el historial de asistencia de sus propias citas");
+            throw new AccesoDenegadoException("Solo puede consultar el historial de asistencia de sus propias citas");
         }
     }
 
     private void verificarMedico(Long medicoId) {
         if (medicoId == null || medicoId <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ID de médico inválido");
+            throw new SolicitudInvalidaException("ID de médico inválido");
         }
         if (!medicos.existsById(medicoId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Médico no encontrado");
+            throw new RecursoNoEncontradoException("Médico no encontrado");
         }
     }
 

@@ -1,5 +1,6 @@
 package com.doctorya.services.impl;
 
+import com.doctorya.entities.TipoEstadoCita;
 import com.doctorya.dtos.CitaCanceladaResponse;
 import com.doctorya.entities.Cita;
 import com.doctorya.entities.EstadoCita;
@@ -9,10 +10,10 @@ import com.doctorya.services.ICancelacionCitaService;
 import lombok.RequiredArgsConstructor;
 import com.doctorya.services.CitaCancelada;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import com.doctorya.exception.ConflictoException;
+import com.doctorya.exception.RecursoNoEncontradoException;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -21,9 +22,6 @@ import java.time.LocalDateTime;
 @Service
 @RequiredArgsConstructor
 public class CancelacionCitaServiceImpl implements ICancelacionCitaService {
-
-    static final int ESTADO_CANCELADA = 2;
-    static final String CANCELADA = "CANCELADA";
 
     private final ICitaRepository citaRepository;
     private final IEstadoCitaRepository estadoRepository;
@@ -34,15 +32,14 @@ public class CancelacionCitaServiceImpl implements ICancelacionCitaService {
     @Transactional
     public CitaCanceladaResponse cancelar(Long citaId) {
         Cita cita = citaRepository.findById(citaId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Cita no encontrada"));
-        if (CANCELADA.equals(cita.getEstado().getNombre())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "La cita ya está cancelada");
+                .orElseThrow(() -> new RecursoNoEncontradoException("Cita no encontrada"));
+        if (TipoEstadoCita.CANCELADA.es(cita.getEstado())) {
+            throw new ConflictoException("La cita ya está cancelada");
         }
         if (!cita.getFechaHoraInicio().isAfter(LocalDateTime.now(reloj))) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "No es posible cancelar una cita que ya pasó");
+            throw new ConflictoException("No es posible cancelar una cita que ya pasó");
         }
-        EstadoCita cancelada = estadoRepository.findById(ESTADO_CANCELADA)
+        EstadoCita cancelada = estadoRepository.findById(TipoEstadoCita.CANCELADA.getId())
                 .orElseThrow(() -> new IllegalStateException("Falta el estado CANCELADA en el catálogo de citas"));
         cita.setEstado(cancelada);
         // Libera el espacio del medico: la restriccion uk_cita_slot solo cuenta los valores 1.
@@ -51,6 +48,6 @@ public class CancelacionCitaServiceImpl implements ICancelacionCitaService {
         // La lista de espera ofrece el horario liberado despues del commit (LiberacionHorarioPorCancelacion).
         eventos.publishEvent(new CitaCancelada(cita.getCitaId(), cita.getMedico().getId(),
                 cita.getEspecialidad().getId(), cita.getFechaHoraInicio()));
-        return new CitaCanceladaResponse("Cita cancelada", cita.getCitaId(), CANCELADA);
+        return new CitaCanceladaResponse("Cita cancelada", cita.getCitaId(), TipoEstadoCita.CANCELADA.getNombre());
     }
 }

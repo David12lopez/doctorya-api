@@ -13,7 +13,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.web.server.ResponseStatusException;
+import com.doctorya.exception.ApiExceptionHandler;
+import com.doctorya.exception.NegocioException;
 import java.time.*;
 import java.time.temporal.TemporalAdjusters;
 import java.util.concurrent.*;
@@ -109,7 +110,7 @@ class CitaApiTests {
             Callable<Integer> reservar=() -> {
                 inicio.await();
                 try { servicio.crearCita(solicitud(lunes.atTime(8,0))); return 201; }
-                catch(ResponseStatusException e) { return e.getStatusCode().value(); }
+                catch(NegocioException e) { return codigoHttp(e); }
             };
             var a=pool.submit(reservar); var b=pool.submit(reservar); inicio.countDown();
             assertThat(java.util.List.of(a.get(20,TimeUnit.SECONDS),b.get(20,TimeUnit.SECONDS)))
@@ -162,8 +163,8 @@ class CitaApiTests {
     }
     @Test void rechazaEspecialidadNoAsignada() {
         var r=solicitud(lunes.atTime(8,0)); r.setEspecialidadId(2);
-        assertThatThrownBy(() -> servicio.crearCita(r)).isInstanceOfSatisfying(ResponseStatusException.class,
-                e -> assertThat(e.getStatusCode().value()).isEqualTo(400));
+        assertThatThrownBy(() -> servicio.crearCita(r)).isInstanceOfSatisfying(NegocioException.class,
+                e -> assertThat(codigoHttp(e)).isEqualTo(400));
     }
     @Test void rechazaCamposFaltantesYConsultaInexistente() throws Exception {
         mvc.perform(post("/api/citas").contentType(MediaType.APPLICATION_JSON).content("""
@@ -252,12 +253,12 @@ class CitaApiTests {
             var reserva = pool.submit(() -> {
                 inicio.await();
                 try { servicio.crearCita(solicitud(lunes.atTime(8,0))); return 201; }
-                catch (ResponseStatusException e) { return e.getStatusCode().value(); }
+                catch (NegocioException e) { return codigoHttp(e); }
             });
             var baja = pool.submit(() -> {
                 inicio.await();
                 try { servicioMedicos.eliminar(medico); return 200; }
-                catch (ResponseStatusException e) { return e.getStatusCode().value(); }
+                catch (NegocioException e) { return codigoHttp(e); }
             });
             inicio.countDown();
             int resultadoReserva = reserva.get(20,TimeUnit.SECONDS);
@@ -266,5 +267,10 @@ class CitaApiTests {
                     .isIn(java.util.List.of(201,409), java.util.List.of(409,200));
         }
         assertThat(citas.count()).isEqualTo(medicos.findById(medico).orElseThrow().isActivo() ? 1 : 0);
+    }
+
+    // Codigo HTTP que el manejador de errores asigna a un error de negocio.
+    private static int codigoHttp(NegocioException e) {
+        return new ApiExceptionHandler().manejarNegocio(e).getStatusCode().value();
     }
 }

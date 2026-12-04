@@ -1,24 +1,26 @@
 package com.doctorya.services;
 
-import com.doctorya.entities.Paciente;
+import com.doctorya.dtos.PacienteParcialRequest;
+import com.doctorya.dtos.PacienteRequest;
+import com.doctorya.dtos.PacienteResponse;
 
 import java.util.List;
 
 public interface IPacienteService {
 
-    List<Paciente> findAll();
+    List<PacienteResponse> findAll();
 
-    Paciente findById(Integer id);
+    PacienteResponse findById(Integer id);
 
-    Paciente save(Paciente paciente);
+    PacienteResponse save(PacienteRequest paciente);
 
-    Paciente update(Integer id, Paciente paciente);
+    PacienteResponse update(Integer id, PacienteRequest paciente);
 
-    Paciente patch(Integer id, Paciente paciente);
+    PacienteResponse patch(Integer id, PacienteParcialRequest cambios);
 
     // Baja logica: conserva el historico del paciente.
     void deleteById(Integer id);
 
     // Vuelve a activar a un paciente dado de baja.
-    Paciente reactivar(Integer id);
+    PacienteResponse reactivar(Integer id);
 }

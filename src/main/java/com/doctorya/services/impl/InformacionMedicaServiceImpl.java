@@ -15,10 +15,12 @@ import com.doctorya.repositories.IRegistroMedicoRepository;
 import com.doctorya.services.IInformacionMedicaService;
 import com.doctorya.services.acceso.IAccesoService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import com.doctorya.exception.AccesoDenegadoException;
+import com.doctorya.exception.ConflictoException;
+import com.doctorya.exception.RecursoNoEncontradoException;
+import com.doctorya.exception.SolicitudInvalidaException;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -74,8 +76,7 @@ public class InformacionMedicaServiceImpl implements IInformacionMedicaService {
         RegistroMedico actual = registroRepository.buscarParaActualizar(registroId, pacienteId)
                 .orElseThrow(this::registroNoEncontrado);
         if (!actual.isVigente()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "El registro ya fue reemplazado por una versión más reciente");
+            throw new ConflictoException("El registro ya fue reemplazado por una versión más reciente");
         }
 
         RegistroMedico nueva = new RegistroMedico();
@@ -110,12 +111,11 @@ public class InformacionMedicaServiceImpl implements IInformacionMedicaService {
     // El acceso se valida con los permisos del medico: INFO_MEDICA_VER o INFO_MEDICA_ESCRIBIR.
     private void exigirPermiso(Long medicoId, String permiso) {
         if (medicoId == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Se requiere el identificador del médico");
+            throw new SolicitudInvalidaException("Se requiere el identificador del médico");
         }
         AccesoResponse acceso = accesoService.consultarAcceso(medicoId);
         if (!acceso.permisos().contains(permiso)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "No tiene permiso para acceder a la información médica");
+            throw new AccesoDenegadoException("No tiene permiso para acceder a la información médica");
         }
     }
 
@@ -125,20 +125,20 @@ public class InformacionMedicaServiceImpl implements IInformacionMedicaService {
 
     private Paciente buscarPaciente(Integer id) {
         return pacienteRepository.findById(id).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Paciente no encontrado"));
+                new RecursoNoEncontradoException("Paciente no encontrado"));
     }
 
     private Paciente buscarPacienteActivo(Integer id) {
         return pacienteRepository.findByIdAndActivoTrue(id).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Paciente no encontrado"));
+                new RecursoNoEncontradoException("Paciente no encontrado"));
     }
 
     private Medico buscarMedico(Long id) {
         return medicoRepository.findById(id).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Médico no encontrado"));
+                new RecursoNoEncontradoException("Médico no encontrado"));
     }
 
-    private ResponseStatusException registroNoEncontrado() {
-        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Registro médico no encontrado");
+    private RecursoNoEncontradoException registroNoEncontrado() {
+        return new RecursoNoEncontradoException("Registro médico no encontrado");
     }
 }

@@ -1,5 +1,6 @@
 package com.doctorya.services.impl;
 
+import com.doctorya.entities.TipoEstadoCita;
 import com.doctorya.dtos.ProcesarRecordatoriosResponse;
 import com.doctorya.dtos.RecordatorioCitaResponse;
 import com.doctorya.entities.*;
@@ -12,10 +13,9 @@ import com.doctorya.services.IRecordatorioCitaService;
 import com.doctorya.services.PlantillaRecordatorio;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import com.doctorya.services.ICorreoService;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
+import com.doctorya.exception.RecursoNoEncontradoException;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -29,7 +29,6 @@ import java.util.List;
 @Service
 public class RecordatorioCitaServiceImpl implements IRecordatorioCitaService {
 
-    static final String ESTADO_ACTIVA = "AGENDADA";
     private static final int MAX_DETALLE = 500;
 
     private final ICitaRepository citaRepository;
@@ -69,7 +68,7 @@ public class RecordatorioCitaServiceImpl implements IRecordatorioCitaService {
     public synchronized ProcesarRecordatoriosResponse procesarPendientes() {
         LocalDateTime ahora = LocalDateTime.now(reloj);
         List<Long> citas = recordatorioRepository.idsDeCitasEnVentana(
-                ESTADO_ACTIVA, ahora, ahora.plusHours(horasAnticipacion));
+                TipoEstadoCita.AGENDADA.getNombre(), ahora, ahora.plusHours(horasAnticipacion));
         Conteo conteo = new Conteo();
         for (Long citaId : citas) {
             try {
@@ -90,7 +89,7 @@ public class RecordatorioCitaServiceImpl implements IRecordatorioCitaService {
     @Override
     public List<RecordatorioCitaResponse> consultarPorCita(Long citaId) {
         if (!citaRepository.existsById(citaId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cita no encontrada");
+            throw new RecursoNoEncontradoException("Cita no encontrada");
         }
         return recordatorioRepository.findByCita_CitaIdOrderByIdAsc(citaId).stream()
                 .map(mapper::aRespuesta)
@@ -102,7 +101,7 @@ public class RecordatorioCitaServiceImpl implements IRecordatorioCitaService {
         // ya empezo, no se envia nada.
         Cita cita = citaRepository.findById(citaId).orElse(null);
         if (cita == null
-                || !ESTADO_ACTIVA.equals(cita.getEstado().getNombre())
+                || !TipoEstadoCita.AGENDADA.es(cita.getEstado())
                 || !cita.getFechaHoraInicio().isAfter(LocalDateTime.now(reloj))
                 || !cita.getPaciente().isActivo()) {
             return;

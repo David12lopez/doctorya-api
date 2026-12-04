@@ -13,10 +13,10 @@ import com.doctorya.repositories.IMedicoRepository;
 import com.doctorya.services.IMedicoEspecialidadService;
 import com.doctorya.services.IMedicoService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import com.doctorya.exception.RecursoNoEncontradoException;
+import com.doctorya.exception.SolicitudInvalidaException;
 
 import java.util.HashSet;
 import java.util.List;
@@ -39,7 +39,7 @@ public class MedicoEspecialidadServiceImpl implements IMedicoEspecialidadService
         Set<Integer> pedidas = new HashSet<>(request.getEspecialidadIds());
         List<Especialidad> encontradas = especialidadRepository.findAllById(pedidas);
         if (encontradas.size() != pedidas.size()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Alguna especialidad no es válida");
+            throw new SolicitudInvalidaException("Alguna especialidad no es válida");
         }
 
         // Se aplica solo la diferencia: quita las que sobran y agrega las que faltan.
@@ -69,7 +69,7 @@ public class MedicoEspecialidadServiceImpl implements IMedicoEspecialidadService
     @Override
     public List<MedicoResponse> medicosPorEspecialidad(Integer especialidadId) {
         especialidadRepository.findById(especialidadId).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Especialidad no encontrada"));
+                new RecursoNoEncontradoException("Especialidad no encontrada"));
         return medicoEspecialidadRepository.findByEspecialidad_IdOrderByMedico_IdAsc(especialidadId).stream()
                 .filter(me -> me.getMedico().isActivo())
                 .map(me -> medicoService.consultarPorId(me.getMedico().getId()))
@@ -78,6 +78,6 @@ public class MedicoEspecialidadServiceImpl implements IMedicoEspecialidadService
 
     private Medico buscarMedico(Long id) {
         return medicoRepository.findById(id).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Médico no encontrado"));
+                new RecursoNoEncontradoException("Médico no encontrado"));
     }
 }
