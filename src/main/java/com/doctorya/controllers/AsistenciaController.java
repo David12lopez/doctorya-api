@@ -1,10 +1,10 @@
-package com.doctorya.controllers.asistencia;
+package com.doctorya.controllers;
 
-import com.doctorya.dtos.asistencia.AsistenciaRegistradaResponse;
-import com.doctorya.dtos.asistencia.CitaDelDiaResponse;
-import com.doctorya.dtos.asistencia.HistorialAsistenciaResponse;
-import com.doctorya.dtos.asistencia.RegistrarAsistenciaRequest;
-import com.doctorya.services.asistencia.IAsistenciaService;
+import com.doctorya.dtos.AsistenciaRegistradaResponse;
+import com.doctorya.dtos.CitaDelDiaResponse;
+import com.doctorya.dtos.HistorialAsistenciaResponse;
+import com.doctorya.dtos.RegistrarAsistenciaRequest;
+import com.doctorya.services.IAsistenciaService;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.util.List;

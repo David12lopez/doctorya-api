@@ -1,8 +1,14 @@
 package com.doctorya.services.impl;
-import com.doctorya.dtos.*;
+import com.doctorya.dtos.CitaResponse;
+import com.doctorya.dtos.CrearCitaRequest;
+import com.doctorya.dtos.CrearCitaResponse;
 import com.doctorya.entities.Cita;
 import com.doctorya.entities.TipoEstadoCita;
-import com.doctorya.repositories.*;
+import com.doctorya.repositories.ICitaRepository;
+import com.doctorya.repositories.IEspecialidadRepository;
+import com.doctorya.repositories.IEstadoCitaRepository;
+import com.doctorya.repositories.IMedicoRepository;
+import com.doctorya.repositories.IPacienteRepository;
 import com.doctorya.services.ICitaService;
 import com.doctorya.services.IDisponibilidadService;
 import jakarta.validation.Validator;
@@ -13,9 +19,12 @@ import org.springframework.transaction.annotation.Transactional;
 import com.doctorya.exception.ConflictoException;
 import com.doctorya.exception.RecursoNoEncontradoException;
 import com.doctorya.exception.SolicitudInvalidaException;
-import java.time.*;
+import java.time.Clock;
+import java.time.LocalDateTime;
 @Service @RequiredArgsConstructor
 public class CitaServiceImpl implements ICitaService {
+    // Valor de slot_ocupado de una cita activa; la restriccion uk_cita_slot solo cuenta estos valores.
+    private static final int SLOT_OCUPADO=1;
     private final ICitaRepository citas;
     private final IPacienteRepository pacientes;
     private final IMedicoRepository medicos;
@@ -45,14 +54,14 @@ public class CitaServiceImpl implements ICitaService {
             throw new SolicitudInvalidaException("Horario no disponible, seleccione otro");
         int duracion=disponibilidad.duracionDelEspacio(medico.getId(),request.getFechaHoraInicio())
                 .orElseThrow(() -> new SolicitudInvalidaException("Horario no disponible, seleccione otro"));
-        if(citas.existsByMedico_IdAndFechaHoraInicioAndSlotOcupado(medico.getId(),request.getFechaHoraInicio(),1))
+        if(horarioOcupado(medico.getId(),request.getFechaHoraInicio()))
             throw ocupado();
         Cita cita=new Cita();
         cita.setPaciente(paciente); cita.setMedico(medico); cita.setEspecialidad(especialidad);
         cita.setFechaHoraInicio(request.getFechaHoraInicio()); cita.setDuracionMin(duracion);
         cita.setEstado(estados.findById(TipoEstadoCita.AGENDADA.getId()).orElseThrow(() ->
                 new IllegalStateException("Falta el estado AGENDADA en el catálogo de citas")));
-        cita.setSlotOcupado(1);
+        cita.setSlotOcupado(SLOT_OCUPADO);
         try {
             // La restricción también protege frente a dos solicitudes simultáneas.
             citas.saveAndFlush(cita);
@@ -67,6 +76,11 @@ public class CitaServiceImpl implements ICitaService {
                 paciente.getTelefono(), medico.getNombres() + " " + medico.getApellidos(),
                 especialidad.getNombre(), cita.getFechaHoraInicio(), duracion));
         return new CrearCitaResponse("Cita agendada",cita.getCitaId());
+    }
+
+    @Override @Transactional(readOnly=true)
+    public boolean horarioOcupado(Long medicoId, java.time.LocalDateTime inicio) {
+        return citas.existsByMedico_IdAndFechaHoraInicioAndSlotOcupado(medicoId,inicio,SLOT_OCUPADO);
     }
 
     @Override @Transactional(readOnly=true)

@@ -1,6 +1,7 @@
 package com.doctorya.dtos;
 
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import lombok.Data;
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;

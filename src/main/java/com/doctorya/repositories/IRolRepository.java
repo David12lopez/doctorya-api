@@ -1,6 +1,6 @@
-package com.doctorya.repositories.acceso;
+package com.doctorya.repositories;
 
-import com.doctorya.entities.acceso.Rol;
+import com.doctorya.entities.Rol;
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;

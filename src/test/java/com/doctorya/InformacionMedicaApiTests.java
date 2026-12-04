@@ -1,12 +1,12 @@
 package com.doctorya;
 
-import com.doctorya.dtos.acceso.AccesoResponse;
+import com.doctorya.dtos.AccesoResponse;
 import com.doctorya.entities.Paciente;
 import com.doctorya.repositories.IMedicoRepository;
 import com.doctorya.repositories.IPacienteRepository;
 import com.doctorya.repositories.IRegistroMedicoRepository;
 import com.doctorya.repositories.ITipoDocumentoRepository;
-import com.doctorya.services.acceso.IAccesoService;
+import com.doctorya.services.IAccesoService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

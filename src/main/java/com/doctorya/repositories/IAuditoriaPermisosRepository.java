@@ -1,6 +1,6 @@
-package com.doctorya.repositories.acceso;
+package com.doctorya.repositories;
 
-import com.doctorya.entities.acceso.AuditoriaPermisos;
+import com.doctorya.entities.AuditoriaPermisos;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;

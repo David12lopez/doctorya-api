@@ -1,9 +1,9 @@
-package com.doctorya.services.acceso;
+package com.doctorya.services;
 
-import com.doctorya.dtos.acceso.AccesoResponse;
-import com.doctorya.dtos.acceso.AuditoriaResponse;
-import com.doctorya.dtos.acceso.PermisoResponse;
-import com.doctorya.dtos.acceso.RolResponse;
+import com.doctorya.dtos.AccesoResponse;
+import com.doctorya.dtos.AuditoriaResponse;
+import com.doctorya.dtos.PermisoResponse;
+import com.doctorya.dtos.RolResponse;
 import java.time.LocalDate;
 import java.util.List;
 

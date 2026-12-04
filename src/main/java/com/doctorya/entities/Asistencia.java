@@ -1,7 +1,5 @@
-package com.doctorya.entities.asistencia;
+package com.doctorya.entities;
 
-import com.doctorya.entities.Cita;
-import com.doctorya.entities.Medico;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;

@@ -1,18 +1,18 @@
-package com.doctorya.services.asistencia.impl;
+package com.doctorya.services.impl;
 
 import com.doctorya.entities.TipoEstadoCita;
-import com.doctorya.dtos.asistencia.AsistenciaRegistradaResponse;
-import com.doctorya.dtos.asistencia.CitaDelDiaResponse;
-import com.doctorya.dtos.asistencia.HistorialAsistenciaResponse;
-import com.doctorya.dtos.asistencia.RegistrarAsistenciaRequest;
+import com.doctorya.dtos.AsistenciaRegistradaResponse;
+import com.doctorya.dtos.CitaDelDiaResponse;
+import com.doctorya.dtos.HistorialAsistenciaResponse;
+import com.doctorya.dtos.RegistrarAsistenciaRequest;
 import com.doctorya.entities.Cita;
 import com.doctorya.entities.EstadoCita;
-import com.doctorya.entities.asistencia.Asistencia;
+import com.doctorya.entities.Asistencia;
 import com.doctorya.repositories.IEstadoCitaRepository;
 import com.doctorya.repositories.IMedicoRepository;
-import com.doctorya.repositories.acceso.IAccesoMedicoRepository;
-import com.doctorya.repositories.asistencia.IAsistenciaRepository;
-import com.doctorya.services.asistencia.IAsistenciaService;
+import com.doctorya.repositories.IAccesoMedicoRepository;
+import com.doctorya.repositories.IAsistenciaRepository;
+import com.doctorya.services.IAsistenciaService;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;

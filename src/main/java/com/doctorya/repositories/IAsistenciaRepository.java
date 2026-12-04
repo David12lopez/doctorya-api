@@ -1,8 +1,8 @@
-package com.doctorya.repositories.asistencia;
+package com.doctorya.repositories;
 
 import com.doctorya.entities.Cita;
 import com.doctorya.entities.TipoEstadoCita;
-import com.doctorya.entities.asistencia.Asistencia;
+import com.doctorya.entities.Asistencia;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.Collection;

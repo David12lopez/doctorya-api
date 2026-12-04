@@ -1,4 +1,4 @@
-package com.doctorya.dtos.asistencia;
+package com.doctorya.dtos;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;

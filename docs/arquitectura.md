@@ -25,8 +25,9 @@ la lógica de negocio vive en los servicios; `entities` son el modelo persistent
    un test comprueba que coinciden con las migraciones.
 4. **Inyección por constructor** (Lombok `@RequiredArgsConstructor`); nunca `@Autowired` en campos.
 5. **Tiempo inyectable:** se usa el `Clock` del contenedor, no `LocalDateTime.now()` directo.
-6. **Los módulos se hablan por interfaces o eventos** (`CitaAgendada`, `CitaCancelada`, `OfertaListaEsperaCreada`), no por clases concretas de otro módulo.
+6. **Los módulos se hablan por interfaces o eventos** (`CitaAgendada`, `CitaCancelada`, `OfertaListaEsperaCreada`), no por clases ni repositorios de otro módulo (la lista de espera pregunta a `ICitaService`, no a `ICitaRepository`).
 7. **Imports explícitos** (sin `*`).
+8. **Paquetes planos por capa:** no hay subpaquetes por módulo (`controllers`, `dtos`, `entities`, `repositories`, `services`, `services/impl`).
 
 ## Pendiente conocido
 No hay autenticación: el médico o administrador se identifica con los encabezados provisionales `X-Medico-Id` y `X-Administrador-Id`.

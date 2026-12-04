@@ -1,4 +1,4 @@
-package com.doctorya.dtos.acceso;
+package com.doctorya.dtos;
 
 import java.util.List;
 

@@ -1,4 +1,4 @@
-package com.doctorya.dtos.asistencia;
+package com.doctorya.dtos;
 
 import java.time.LocalDateTime;
 

@@ -2,9 +2,7 @@ package com.doctorya;
 
 import com.doctorya.dtos.CrearCitaRequest;
 import com.doctorya.dtos.CrearCitaResponse;
-import com.doctorya.entities.Cita;
 import com.doctorya.entities.Especialidad;
-import com.doctorya.entities.EstadoCita;
 import com.doctorya.entities.EstadoOferta;
 import com.doctorya.entities.Medico;
 import com.doctorya.entities.MedicoEspecialidad;
@@ -12,9 +10,7 @@ import com.doctorya.entities.OfertaListaEspera;
 import com.doctorya.entities.Paciente;
 import com.doctorya.entities.PaisTelefono;
 import com.doctorya.entities.TipoDocumento;
-import com.doctorya.repositories.ICitaRepository;
 import com.doctorya.repositories.IEspecialidadRepository;
-import com.doctorya.repositories.IEstadoCitaRepository;
 import com.doctorya.repositories.IHorarioLiberadoRepository;
 import com.doctorya.repositories.IPacienteRepository;
 import com.doctorya.repositories.IMedicoEspecialidadRepository;
@@ -72,8 +68,6 @@ class ListaEsperaApiTests {
     @Autowired private IPaisTelefonoRepository paises;
     @Autowired private IListaEsperaService listaEsperaService;
     @Autowired private INotificacionService notificacionService;
-    @Autowired private ICitaRepository citas;
-    @Autowired private IEstadoCitaRepository estadosCita;
     // La creacion real de citas (horario habilitado por HU11) se prueba en CitaApiTests: aqui se simula.
     @MockitoBean private ICitaService citaService;
 
@@ -103,19 +97,9 @@ class ListaEsperaApiTests {
         when(citaService.crearCita(any())).thenReturn(new CrearCitaResponse("Cita agendada", 99L));
     }
 
-    private EstadoCita estadoAgendada() {
-        return estadosCita.findById(1).orElseGet(() -> {
-            EstadoCita estado = new EstadoCita();
-            estado.setId(1);
-            estado.setNombre("AGENDADA");
-            return estadosCita.save(estado);
-        });
-    }
-
     // Se limpia tambien al final para no dejar datos que bloqueen las otras pruebas.
     @AfterEach
     void limpiar() {
-        citas.deleteAll();
         ofertas.deleteAll();
         horarios.deleteAll();
         solicitudes.deleteAll();
@@ -376,16 +360,7 @@ class ListaEsperaApiTests {
         Long solicitud = inscribir(crearPaciente("Ana", "111111"), MEDICINA_GENERAL, null);
         Long ofertaId = liberarHorario(medicoA, MEDICINA_GENERAL, 3);
         // Otra persona reservo ese mismo horario mientras Ana decidia.
-        OfertaListaEspera oferta = ofertas.findById(ofertaId).orElseThrow();
-        Cita ocupada = new Cita();
-        ocupada.setPaciente(pacientes.findById(crearPaciente("Pedro", "333333")).orElseThrow());
-        ocupada.setMedico(medicos.findById(medicoA).orElseThrow());
-        ocupada.setEspecialidad(especialidades.findById(MEDICINA_GENERAL).orElseThrow());
-        ocupada.setFechaHoraInicio(oferta.getHorario().getFechaHora());
-        ocupada.setDuracionMin(30);
-        ocupada.setEstado(estadoAgendada());
-        ocupada.setSlotOcupado(1);
-        citas.save(ocupada);
+        when(citaService.horarioOcupado(any(), any())).thenReturn(true);
 
         mvc.perform(post("/api/listas-espera/ofertas/{id}/aceptar", ofertaId))
                 .andExpect(status().isConflict())
