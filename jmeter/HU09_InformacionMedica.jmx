@@ -1,0 +1,1620 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
+<hashTree>
+<TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="HU09 - Informacion medica de los pacientes">
+  <stringProp name="TestPlan.comments">Servidor configurable: jmeter -n -t jmeter/HU09_InformacionMedica.jmx -JHOST=localhost -JPUERTO=8080 -JPROTOCOLO=http. Si no se indica -JADMIN_ID (id de un administrador vigente de HU12), el plan crea el primer administrador: eso solo funciona en una base sin administradores. Recorre los criterios de HU09: registrar los cuatro tipos, validaciones, versiones, historial, confidencialidad y acceso restringido por permisos.</stringProp>
+  <elementProp name="TestPlan.user_defined_variables" elementType="Arguments" guiclass="ArgumentsPanel" testclass="Arguments" testname="User Defined Variables">
+    <collectionProp name="Arguments.arguments"/>
+  </elementProp>
+</TestPlan>
+<hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="Informacion medica">
+  <intProp name="ThreadGroup.num_threads">1</intProp>
+  <intProp name="ThreadGroup.ramp_time">1</intProp>
+  <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+  <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+  <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" testname="Loop Controller">
+    <stringProp name="LoopController.loops">1</stringProp>
+    <boolProp name="LoopController.continue_forever">false</boolProp>
+  </elementProp>
+</ThreadGroup>
+<hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Preparar: POST crear paciente" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">POST</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+  <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+  <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+    <collectionProp name="Arguments.arguments">
+      <elementProp name="" elementType="HTTPArgument">
+        <boolProp name="HTTPArgument.always_encode">false</boolProp>
+        <stringProp name="Argument.value">{
+  &quot;nombres&quot;: &quot;Paciente&quot;,
+  &quot;apellidos&quot;: &quot;JMeter&quot;,
+  &quot;tipoDocumento&quot;: { &quot;id&quot;: 1 },
+  &quot;documento&quot;: &quot;${UNICO}&quot;,
+  &quot;fechaNacimiento&quot;: &quot;1990-05-20&quot;,
+  &quot;telefono&quot;: &quot;3001234567&quot;,
+  &quot;email&quot;: &quot;paciente${UNICO}@correo.com&quot;
+}</stringProp>
+        <stringProp name="Argument.metadata">=</stringProp>
+      </elementProp>
+    </collectionProp>
+  </elementProp>
+</HTTPSamplerProxy>
+<hashTree>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 201" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1044">201</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 201</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+<JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Extraer PACIENTE_ID" enabled="true">
+  <stringProp name="JSONPostProcessor.referenceNames">PACIENTE_ID</stringProp>
+  <stringProp name="JSONPostProcessor.jsonPathExprs">$.id</stringProp>
+  <stringProp name="JSONPostProcessor.match_numbers">1</stringProp>
+  <stringProp name="JSONPostProcessor.defaultValues">NO_ENCONTRADO</stringProp>
+</JSONPostProcessor>
+<hashTree/>
+</hashTree>
+<IfController guiclass="IfControllerPanel" testclass="IfController" testname="Si no hay -JADMIN_ID se crea el primer administrador" enabled="true">
+  <stringProp name="IfController.condition">${__jexl3(&quot;${ADMIN_ID}&quot; == &quot;&quot;)}</stringProp>
+  <boolProp name="IfController.evaluateAll">false</boolProp>
+  <boolProp name="IfController.useExpression">true</boolProp>
+</IfController>
+<hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Preparar: POST crear medico administrador" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/medicos</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">POST</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+  <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+  <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+    <collectionProp name="Arguments.arguments">
+      <elementProp name="" elementType="HTTPArgument">
+        <boolProp name="HTTPArgument.always_encode">false</boolProp>
+        <stringProp name="Argument.value">{
+  &quot;nombres&quot;: &quot;Admin&quot;,
+  &quot;apellidos&quot;: &quot;JMeter&quot;,
+  &quot;tipoDocumentoId&quot;: 1,
+  &quot;numeroDocumento&quot;: &quot;A${UNICO}&quot;,
+  &quot;correo&quot;: &quot;admin${UNICO}@doctorya.com&quot;,
+  &quot;paisTelefonoId&quot;: 1,
+  &quot;telefono&quot;: &quot;3001234567&quot;,
+  &quot;registroMedico&quot;: &quot;RM-A${UNICO}&quot;
+}</stringProp>
+        <stringProp name="Argument.metadata">=</stringProp>
+      </elementProp>
+    </collectionProp>
+  </elementProp>
+</HTTPSamplerProxy>
+<hashTree>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 201" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1045">201</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 201</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+<JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Extraer ADMIN_ID" enabled="true">
+  <stringProp name="JSONPostProcessor.referenceNames">ADMIN_ID</stringProp>
+  <stringProp name="JSONPostProcessor.jsonPathExprs">$.id</stringProp>
+  <stringProp name="JSONPostProcessor.match_numbers">1</stringProp>
+  <stringProp name="JSONPostProcessor.defaultValues">NO_ENCONTRADO</stringProp>
+</JSONPostProcessor>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Preparar: PUT primer administrador (sin encabezado)" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/medicos/${ADMIN_ID}/rol</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">PUT</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+  <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+  <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+    <collectionProp name="Arguments.arguments">
+      <elementProp name="" elementType="HTTPArgument">
+        <boolProp name="HTTPArgument.always_encode">false</boolProp>
+        <stringProp name="Argument.value">{ &quot;rolId&quot;: 1 }</stringProp>
+        <stringProp name="Argument.metadata">=</stringProp>
+      </elementProp>
+    </collectionProp>
+  </elementProp>
+</HTTPSamplerProxy>
+<hashTree>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 200" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1046">200</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 200</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Preparar: POST crear medico con rol MEDICO" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/medicos</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">POST</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+  <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+  <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+    <collectionProp name="Arguments.arguments">
+      <elementProp name="" elementType="HTTPArgument">
+        <boolProp name="HTTPArgument.always_encode">false</boolProp>
+        <stringProp name="Argument.value">{
+  &quot;nombres&quot;: &quot;Doctor&quot;,
+  &quot;apellidos&quot;: &quot;JMeter&quot;,
+  &quot;tipoDocumentoId&quot;: 1,
+  &quot;numeroDocumento&quot;: &quot;${UNICO}&quot;,
+  &quot;correo&quot;: &quot;doctor${UNICO}@doctorya.com&quot;,
+  &quot;paisTelefonoId&quot;: 1,
+  &quot;telefono&quot;: &quot;3001234567&quot;,
+  &quot;registroMedico&quot;: &quot;RM-${UNICO}&quot;
+}</stringProp>
+        <stringProp name="Argument.metadata">=</stringProp>
+      </elementProp>
+    </collectionProp>
+  </elementProp>
+</HTTPSamplerProxy>
+<hashTree>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 201" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1047">201</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 201</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+<JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Extraer MEDICO_ID" enabled="true">
+  <stringProp name="JSONPostProcessor.referenceNames">MEDICO_ID</stringProp>
+  <stringProp name="JSONPostProcessor.jsonPathExprs">$.id</stringProp>
+  <stringProp name="JSONPostProcessor.match_numbers">1</stringProp>
+  <stringProp name="JSONPostProcessor.defaultValues">NO_ENCONTRADO</stringProp>
+</JSONPostProcessor>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Preparar: PUT asignar rol MEDICO" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/medicos/${MEDICO_ID}/rol</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">PUT</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+  <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+  <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+    <collectionProp name="Arguments.arguments">
+      <elementProp name="" elementType="HTTPArgument">
+        <boolProp name="HTTPArgument.always_encode">false</boolProp>
+        <stringProp name="Argument.value">{ &quot;rolId&quot;: 2 }</stringProp>
+        <stringProp name="Argument.metadata">=</stringProp>
+      </elementProp>
+    </collectionProp>
+  </elementProp>
+</HTTPSamplerProxy>
+<hashTree>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras de la peticion" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+  <elementProp name="" elementType="Header">
+    <stringProp name="Header.name">X-Administrador-Id</stringProp>
+    <stringProp name="Header.value">${ADMIN_ID}</stringProp>
+  </elementProp>
+  </collectionProp>
+</HeaderManager>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 200" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1048">200</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 200</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Preparar: POST crear medico con rol RECEPCION" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/medicos</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">POST</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+  <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+  <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+    <collectionProp name="Arguments.arguments">
+      <elementProp name="" elementType="HTTPArgument">
+        <boolProp name="HTTPArgument.always_encode">false</boolProp>
+        <stringProp name="Argument.value">{
+  &quot;nombres&quot;: &quot;Recepcion&quot;,
+  &quot;apellidos&quot;: &quot;JMeter&quot;,
+  &quot;tipoDocumentoId&quot;: 1,
+  &quot;numeroDocumento&quot;: &quot;R${UNICO}&quot;,
+  &quot;correo&quot;: &quot;recepcion${UNICO}@doctorya.com&quot;,
+  &quot;paisTelefonoId&quot;: 1,
+  &quot;telefono&quot;: &quot;3001234567&quot;,
+  &quot;registroMedico&quot;: &quot;RM-R${UNICO}&quot;
+}</stringProp>
+        <stringProp name="Argument.metadata">=</stringProp>
+      </elementProp>
+    </collectionProp>
+  </elementProp>
+</HTTPSamplerProxy>
+<hashTree>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 201" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1049">201</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 201</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+<JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Extraer RECEPCION_ID" enabled="true">
+  <stringProp name="JSONPostProcessor.referenceNames">RECEPCION_ID</stringProp>
+  <stringProp name="JSONPostProcessor.jsonPathExprs">$.id</stringProp>
+  <stringProp name="JSONPostProcessor.match_numbers">1</stringProp>
+  <stringProp name="JSONPostProcessor.defaultValues">NO_ENCONTRADO</stringProp>
+</JSONPostProcessor>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Preparar: PUT asignar rol RECEPCION" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/medicos/${RECEPCION_ID}/rol</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">PUT</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+  <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+  <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+    <collectionProp name="Arguments.arguments">
+      <elementProp name="" elementType="HTTPArgument">
+        <boolProp name="HTTPArgument.always_encode">false</boolProp>
+        <stringProp name="Argument.value">{ &quot;rolId&quot;: 3 }</stringProp>
+        <stringProp name="Argument.metadata">=</stringProp>
+      </elementProp>
+    </collectionProp>
+  </elementProp>
+</HTTPSamplerProxy>
+<hashTree>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras de la peticion" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+  <elementProp name="" elementType="Header">
+    <stringProp name="Header.name">X-Administrador-Id</stringProp>
+    <stringProp name="Header.value">${ADMIN_ID}</stringProp>
+  </elementProp>
+  </collectionProp>
+</HeaderManager>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 200" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1050">200</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 200</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Criterios 2 a 5 y 10: POST registrar alergia" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes/${PACIENTE_ID}/informacion-medica</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">POST</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+  <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+  <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+    <collectionProp name="Arguments.arguments">
+      <elementProp name="" elementType="HTTPArgument">
+        <boolProp name="HTTPArgument.always_encode">false</boolProp>
+        <stringProp name="Argument.value">{ &quot;tipo&quot;: &quot;ALERGIA&quot;, &quot;descripcion&quot;: &quot;Penicilina&quot; }</stringProp>
+        <stringProp name="Argument.metadata">=</stringProp>
+      </elementProp>
+    </collectionProp>
+  </elementProp>
+</HTTPSamplerProxy>
+<hashTree>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras de la peticion" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+  <elementProp name="" elementType="Header">
+    <stringProp name="Header.name">X-Medico-Id</stringProp>
+    <stringProp name="Header.value">${MEDICO_ID}</stringProp>
+  </elementProp>
+  </collectionProp>
+</HeaderManager>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 201" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1051">201</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 201</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene Información médica registrada correctame" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1052">Información médica registrada correctamente</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: Información médica registrada correctamente</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname='Contiene "tipo":"ALERGIA"' enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1053">&quot;tipo&quot;:&quot;ALERGIA&quot;</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: &quot;tipo&quot;:&quot;ALERGIA&quot;</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname='Contiene "version":1' enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1054">&quot;version&quot;:1</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: &quot;version&quot;:1</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname='Contiene "vigente":true' enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1055">&quot;vigente&quot;:true</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: &quot;vigente&quot;:true</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene fechaRegistro" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1056">fechaRegistro</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: fechaRegistro</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene Doctor JMeter" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1057">Doctor JMeter</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: Doctor JMeter</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Criterio 2: POST registrar antecedente" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes/${PACIENTE_ID}/informacion-medica</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">POST</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+  <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+  <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+    <collectionProp name="Arguments.arguments">
+      <elementProp name="" elementType="HTTPArgument">
+        <boolProp name="HTTPArgument.always_encode">false</boolProp>
+        <stringProp name="Argument.value">{ &quot;tipo&quot;: &quot;ANTECEDENTE&quot;, &quot;descripcion&quot;: &quot;Cirugía de apéndice en 2015&quot; }</stringProp>
+        <stringProp name="Argument.metadata">=</stringProp>
+      </elementProp>
+    </collectionProp>
+  </elementProp>
+</HTTPSamplerProxy>
+<hashTree>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras de la peticion" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+  <elementProp name="" elementType="Header">
+    <stringProp name="Header.name">X-Medico-Id</stringProp>
+    <stringProp name="Header.value">${MEDICO_ID}</stringProp>
+  </elementProp>
+  </collectionProp>
+</HeaderManager>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 201" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1058">201</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 201</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene Información médica registrada correctame" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1059">Información médica registrada correctamente</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: Información médica registrada correctamente</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname='Contiene "tipo":"ANTECEDENTE"' enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1060">&quot;tipo&quot;:&quot;ANTECEDENTE&quot;</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: &quot;tipo&quot;:&quot;ANTECEDENTE&quot;</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname='Contiene "version":1' enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1061">&quot;version&quot;:1</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: &quot;version&quot;:1</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname='Contiene "vigente":true' enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1062">&quot;vigente&quot;:true</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: &quot;vigente&quot;:true</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene fechaRegistro" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1063">fechaRegistro</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: fechaRegistro</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene Doctor JMeter" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1064">Doctor JMeter</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: Doctor JMeter</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Criterio 2: POST registrar enfermedad" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes/${PACIENTE_ID}/informacion-medica</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">POST</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+  <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+  <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+    <collectionProp name="Arguments.arguments">
+      <elementProp name="" elementType="HTTPArgument">
+        <boolProp name="HTTPArgument.always_encode">false</boolProp>
+        <stringProp name="Argument.value">{ &quot;tipo&quot;: &quot;ENFERMEDAD&quot;, &quot;descripcion&quot;: &quot;Hipertensión leve&quot; }</stringProp>
+        <stringProp name="Argument.metadata">=</stringProp>
+      </elementProp>
+    </collectionProp>
+  </elementProp>
+</HTTPSamplerProxy>
+<hashTree>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras de la peticion" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+  <elementProp name="" elementType="Header">
+    <stringProp name="Header.name">X-Medico-Id</stringProp>
+    <stringProp name="Header.value">${MEDICO_ID}</stringProp>
+  </elementProp>
+  </collectionProp>
+</HeaderManager>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 201" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1065">201</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 201</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene Información médica registrada correctame" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1066">Información médica registrada correctamente</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: Información médica registrada correctamente</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname='Contiene "tipo":"ENFERMEDAD"' enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1067">&quot;tipo&quot;:&quot;ENFERMEDAD&quot;</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: &quot;tipo&quot;:&quot;ENFERMEDAD&quot;</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname='Contiene "version":1' enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1068">&quot;version&quot;:1</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: &quot;version&quot;:1</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname='Contiene "vigente":true' enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1069">&quot;vigente&quot;:true</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: &quot;vigente&quot;:true</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene fechaRegistro" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1070">fechaRegistro</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: fechaRegistro</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene Doctor JMeter" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1071">Doctor JMeter</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: Doctor JMeter</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Extraer REGISTRO_ID" enabled="true">
+  <stringProp name="JSONPostProcessor.referenceNames">REGISTRO_ID</stringProp>
+  <stringProp name="JSONPostProcessor.jsonPathExprs">$.registro.id</stringProp>
+  <stringProp name="JSONPostProcessor.match_numbers">1</stringProp>
+  <stringProp name="JSONPostProcessor.defaultValues">NO_ENCONTRADO</stringProp>
+</JSONPostProcessor>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Criterio 2: POST registrar observacion clinica" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes/${PACIENTE_ID}/informacion-medica</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">POST</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+  <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+  <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+    <collectionProp name="Arguments.arguments">
+      <elementProp name="" elementType="HTTPArgument">
+        <boolProp name="HTTPArgument.always_encode">false</boolProp>
+        <stringProp name="Argument.value">{ &quot;tipo&quot;: &quot;OBSERVACION&quot;, &quot;descripcion&quot;: &quot;Control en 3 meses&quot; }</stringProp>
+        <stringProp name="Argument.metadata">=</stringProp>
+      </elementProp>
+    </collectionProp>
+  </elementProp>
+</HTTPSamplerProxy>
+<hashTree>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras de la peticion" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+  <elementProp name="" elementType="Header">
+    <stringProp name="Header.name">X-Medico-Id</stringProp>
+    <stringProp name="Header.value">${MEDICO_ID}</stringProp>
+  </elementProp>
+  </collectionProp>
+</HeaderManager>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 201" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1072">201</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 201</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene Información médica registrada correctame" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1073">Información médica registrada correctamente</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: Información médica registrada correctamente</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname='Contiene "tipo":"OBSERVACION"' enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1074">&quot;tipo&quot;:&quot;OBSERVACION&quot;</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: &quot;tipo&quot;:&quot;OBSERVACION&quot;</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname='Contiene "version":1' enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1075">&quot;version&quot;:1</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: &quot;version&quot;:1</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname='Contiene "vigente":true' enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1076">&quot;vigente&quot;:true</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: &quot;vigente&quot;:true</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene fechaRegistro" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1077">fechaRegistro</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: fechaRegistro</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene Doctor JMeter" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1078">Doctor JMeter</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: Doctor JMeter</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Criterio 6: POST sin campos obligatorios (error)" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes/${PACIENTE_ID}/informacion-medica</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">POST</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+  <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+  <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+    <collectionProp name="Arguments.arguments">
+      <elementProp name="" elementType="HTTPArgument">
+        <boolProp name="HTTPArgument.always_encode">false</boolProp>
+        <stringProp name="Argument.value">{}</stringProp>
+        <stringProp name="Argument.metadata">=</stringProp>
+      </elementProp>
+    </collectionProp>
+  </elementProp>
+</HTTPSamplerProxy>
+<hashTree>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras de la peticion" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+  <elementProp name="" elementType="Header">
+    <stringProp name="Header.name">X-Medico-Id</stringProp>
+    <stringProp name="Header.value">${MEDICO_ID}</stringProp>
+  </elementProp>
+  </collectionProp>
+</HeaderManager>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 400" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1079">400</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 400</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">true</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene La descripción es obligatoria" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1080">La descripción es obligatoria</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: La descripción es obligatoria</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene El tipo de registro es obligatorio" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1081">El tipo de registro es obligatorio</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: El tipo de registro es obligatorio</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Criterio 6: POST descripcion de solo espacios (error)" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes/${PACIENTE_ID}/informacion-medica</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">POST</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+  <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+  <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+    <collectionProp name="Arguments.arguments">
+      <elementProp name="" elementType="HTTPArgument">
+        <boolProp name="HTTPArgument.always_encode">false</boolProp>
+        <stringProp name="Argument.value">{ &quot;tipo&quot;: &quot;ALERGIA&quot;, &quot;descripcion&quot;: &quot;   &quot; }</stringProp>
+        <stringProp name="Argument.metadata">=</stringProp>
+      </elementProp>
+    </collectionProp>
+  </elementProp>
+</HTTPSamplerProxy>
+<hashTree>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras de la peticion" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+  <elementProp name="" elementType="Header">
+    <stringProp name="Header.name">X-Medico-Id</stringProp>
+    <stringProp name="Header.value">${MEDICO_ID}</stringProp>
+  </elementProp>
+  </collectionProp>
+</HeaderManager>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 400" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1082">400</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 400</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">true</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Criterio 6: POST descripcion de mas de 1000 caracteres (error)" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes/${PACIENTE_ID}/informacion-medica</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">POST</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+  <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+  <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+    <collectionProp name="Arguments.arguments">
+      <elementProp name="" elementType="HTTPArgument">
+        <boolProp name="HTTPArgument.always_encode">false</boolProp>
+        <stringProp name="Argument.value">{ &quot;tipo&quot;: &quot;ALERGIA&quot;, &quot;descripcion&quot;: &quot;${__RandomString(1001,x)}&quot; }</stringProp>
+        <stringProp name="Argument.metadata">=</stringProp>
+      </elementProp>
+    </collectionProp>
+  </elementProp>
+</HTTPSamplerProxy>
+<hashTree>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras de la peticion" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+  <elementProp name="" elementType="Header">
+    <stringProp name="Header.name">X-Medico-Id</stringProp>
+    <stringProp name="Header.value">${MEDICO_ID}</stringProp>
+  </elementProp>
+  </collectionProp>
+</HeaderManager>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 400" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1083">400</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 400</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">true</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene La descripción no puede superar 1000 car" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1084">La descripción no puede superar 1000 caracteres</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: La descripción no puede superar 1000 caracteres</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Criterio 6: POST tipo desconocido (error)" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes/${PACIENTE_ID}/informacion-medica</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">POST</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+  <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+  <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+    <collectionProp name="Arguments.arguments">
+      <elementProp name="" elementType="HTTPArgument">
+        <boolProp name="HTTPArgument.always_encode">false</boolProp>
+        <stringProp name="Argument.value">{ &quot;tipo&quot;: &quot;RECETA&quot;, &quot;descripcion&quot;: &quot;algo&quot; }</stringProp>
+        <stringProp name="Argument.metadata">=</stringProp>
+      </elementProp>
+    </collectionProp>
+  </elementProp>
+</HTTPSamplerProxy>
+<hashTree>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras de la peticion" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+  <elementProp name="" elementType="Header">
+    <stringProp name="Header.name">X-Medico-Id</stringProp>
+    <stringProp name="Header.value">${MEDICO_ID}</stringProp>
+  </elementProp>
+  </collectionProp>
+</HeaderManager>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 400" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1085">400</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 400</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">true</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene Datos inválidos" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1086">Datos inválidos</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: Datos inválidos</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Criterio 3: POST paciente inexistente (error)" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes/99999999/informacion-medica</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">POST</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+  <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+  <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+    <collectionProp name="Arguments.arguments">
+      <elementProp name="" elementType="HTTPArgument">
+        <boolProp name="HTTPArgument.always_encode">false</boolProp>
+        <stringProp name="Argument.value">{ &quot;tipo&quot;: &quot;ALERGIA&quot;, &quot;descripcion&quot;: &quot;Polen&quot; }</stringProp>
+        <stringProp name="Argument.metadata">=</stringProp>
+      </elementProp>
+    </collectionProp>
+  </elementProp>
+</HTTPSamplerProxy>
+<hashTree>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras de la peticion" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+  <elementProp name="" elementType="Header">
+    <stringProp name="Header.name">X-Medico-Id</stringProp>
+    <stringProp name="Header.value">${MEDICO_ID}</stringProp>
+  </elementProp>
+  </collectionProp>
+</HeaderManager>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 404" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1087">404</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 404</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">true</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene Paciente no encontrado" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1088">Paciente no encontrado</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: Paciente no encontrado</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Criterio 1: GET informacion vigente del paciente" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes/${PACIENTE_ID}/informacion-medica</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">GET</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+</HTTPSamplerProxy>
+<hashTree>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras de la peticion" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+  <elementProp name="" elementType="Header">
+    <stringProp name="Header.name">X-Medico-Id</stringProp>
+    <stringProp name="Header.value">${MEDICO_ID}</stringProp>
+  </elementProp>
+  </collectionProp>
+</HeaderManager>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 200" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1089">200</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 200</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene Penicilina" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1090">Penicilina</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: Penicilina</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene Cirugía de apéndice en 2015" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1091">Cirugía de apéndice en 2015</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: Cirugía de apéndice en 2015</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene Hipertensión leve" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1092">Hipertensión leve</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: Hipertensión leve</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene Control en 3 meses" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1093">Control en 3 meses</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: Control en 3 meses</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Criterio 9: GET paciente no incluye informacion medica" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes/${PACIENTE_ID}</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">GET</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+</HTTPSamplerProxy>
+<hashTree>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 200" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1094">200</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 200</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="No contiene informacionMedica" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1095">informacionMedica</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">No debia aparecer: informacionMedica</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">20</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="No contiene Penicilina" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1096">Penicilina</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">No debia aparecer: Penicilina</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">20</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="No contiene alergias" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1097">alergias</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">No debia aparecer: alergias</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">20</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Criterio 4: PUT actualizar la enfermedad (version 2)" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes/${PACIENTE_ID}/informacion-medica/${REGISTRO_ID}</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">PUT</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+  <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+  <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+    <collectionProp name="Arguments.arguments">
+      <elementProp name="" elementType="HTTPArgument">
+        <boolProp name="HTTPArgument.always_encode">false</boolProp>
+        <stringProp name="Argument.value">{ &quot;descripcion&quot;: &quot;Hipertensión controlada&quot; }</stringProp>
+        <stringProp name="Argument.metadata">=</stringProp>
+      </elementProp>
+    </collectionProp>
+  </elementProp>
+</HTTPSamplerProxy>
+<hashTree>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras de la peticion" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+  <elementProp name="" elementType="Header">
+    <stringProp name="Header.name">X-Medico-Id</stringProp>
+    <stringProp name="Header.value">${MEDICO_ID}</stringProp>
+  </elementProp>
+  </collectionProp>
+</HeaderManager>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 200" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1098">200</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 200</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene Información médica actualizada correctam" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1099">Información médica actualizada correctamente</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: Información médica actualizada correctamente</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname='Contiene "version":2' enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1100">&quot;version&quot;:2</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: &quot;version&quot;:2</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname='Contiene "vigente":true' enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1101">&quot;vigente&quot;:true</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: &quot;vigente&quot;:true</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Criterio 4: PUT sobre la version ya reemplazada (error)" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes/${PACIENTE_ID}/informacion-medica/${REGISTRO_ID}</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">PUT</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+  <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+  <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+    <collectionProp name="Arguments.arguments">
+      <elementProp name="" elementType="HTTPArgument">
+        <boolProp name="HTTPArgument.always_encode">false</boolProp>
+        <stringProp name="Argument.value">{ &quot;descripcion&quot;: &quot;Otro cambio&quot; }</stringProp>
+        <stringProp name="Argument.metadata">=</stringProp>
+      </elementProp>
+    </collectionProp>
+  </elementProp>
+</HTTPSamplerProxy>
+<hashTree>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras de la peticion" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+  <elementProp name="" elementType="Header">
+    <stringProp name="Header.name">X-Medico-Id</stringProp>
+    <stringProp name="Header.value">${MEDICO_ID}</stringProp>
+  </elementProp>
+  </collectionProp>
+</HeaderManager>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 409" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1102">409</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 409</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">true</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene El registro ya fue reemplazado por una v" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1103">El registro ya fue reemplazado por una versión más reciente</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: El registro ya fue reemplazado por una versión más reciente</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Criterios 5 y 7: GET historial del registro" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes/${PACIENTE_ID}/informacion-medica/${REGISTRO_ID}/historial</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">GET</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+</HTTPSamplerProxy>
+<hashTree>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras de la peticion" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+  <elementProp name="" elementType="Header">
+    <stringProp name="Header.name">X-Medico-Id</stringProp>
+    <stringProp name="Header.value">${MEDICO_ID}</stringProp>
+  </elementProp>
+  </collectionProp>
+</HeaderManager>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 200" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1104">200</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 200</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene Hipertensión leve" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1105">Hipertensión leve</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: Hipertensión leve</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene Hipertensión controlada" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1106">Hipertensión controlada</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: Hipertensión controlada</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname='Contiene "version":1' enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1107">&quot;version&quot;:1</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: &quot;version&quot;:1</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname='Contiene "version":2' enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1108">&quot;version&quot;:2</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: &quot;version&quot;:2</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene fechaRegistro" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1109">fechaRegistro</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: fechaRegistro</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene Doctor JMeter" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1110">Doctor JMeter</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: Doctor JMeter</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Criterio 7: GET vigentes muestra solo la version nueva" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes/${PACIENTE_ID}/informacion-medica</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">GET</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+</HTTPSamplerProxy>
+<hashTree>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras de la peticion" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+  <elementProp name="" elementType="Header">
+    <stringProp name="Header.name">X-Medico-Id</stringProp>
+    <stringProp name="Header.value">${MEDICO_ID}</stringProp>
+  </elementProp>
+  </collectionProp>
+</HeaderManager>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 200" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1111">200</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 200</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene Hipertensión controlada" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1112">Hipertensión controlada</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: Hipertensión controlada</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="No contiene Hipertensión leve" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1113">Hipertensión leve</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">No debia aparecer: Hipertensión leve</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">20</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Criterio 3: PUT registro desde otro paciente (error)" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes/99999999/informacion-medica/${REGISTRO_ID}</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">PUT</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+  <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+  <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+    <collectionProp name="Arguments.arguments">
+      <elementProp name="" elementType="HTTPArgument">
+        <boolProp name="HTTPArgument.always_encode">false</boolProp>
+        <stringProp name="Argument.value">{ &quot;descripcion&quot;: &quot;Cambio&quot; }</stringProp>
+        <stringProp name="Argument.metadata">=</stringProp>
+      </elementProp>
+    </collectionProp>
+  </elementProp>
+</HTTPSamplerProxy>
+<hashTree>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras de la peticion" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+  <elementProp name="" elementType="Header">
+    <stringProp name="Header.name">X-Medico-Id</stringProp>
+    <stringProp name="Header.value">${MEDICO_ID}</stringProp>
+  </elementProp>
+  </collectionProp>
+</HeaderManager>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 404" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1114">404</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 404</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">true</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Criterio 8: GET sin identificar al medico (error)" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes/${PACIENTE_ID}/informacion-medica</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">GET</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+</HTTPSamplerProxy>
+<hashTree>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 400" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1115">400</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 400</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">true</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene Se requiere el identificador del médico" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1116">Se requiere el identificador del médico</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: Se requiere el identificador del médico</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Criterio 8: GET medico sin permiso (error)" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes/${PACIENTE_ID}/informacion-medica</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">GET</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+</HTTPSamplerProxy>
+<hashTree>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras de la peticion" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+  <elementProp name="" elementType="Header">
+    <stringProp name="Header.name">X-Medico-Id</stringProp>
+    <stringProp name="Header.value">${RECEPCION_ID}</stringProp>
+  </elementProp>
+  </collectionProp>
+</HeaderManager>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 403" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1117">403</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 403</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">true</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contiene No tiene permiso para acceder a la infor" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1118">No tiene permiso para acceder a la información médica</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Falta: No tiene permiso para acceder a la información médica</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">16</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Criterio 8: POST medico sin permiso (error)" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes/${PACIENTE_ID}/informacion-medica</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">POST</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+  <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+  <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+    <collectionProp name="Arguments.arguments">
+      <elementProp name="" elementType="HTTPArgument">
+        <boolProp name="HTTPArgument.always_encode">false</boolProp>
+        <stringProp name="Argument.value">{ &quot;tipo&quot;: &quot;ALERGIA&quot;, &quot;descripcion&quot;: &quot;Polen&quot; }</stringProp>
+        <stringProp name="Argument.metadata">=</stringProp>
+      </elementProp>
+    </collectionProp>
+  </elementProp>
+</HTTPSamplerProxy>
+<hashTree>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras de la peticion" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+  <elementProp name="" elementType="Header">
+    <stringProp name="Header.name">X-Medico-Id</stringProp>
+    <stringProp name="Header.value">${RECEPCION_ID}</stringProp>
+  </elementProp>
+  </collectionProp>
+</HeaderManager>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 403" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1119">403</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 403</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">true</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Criterio 8: GET historial medico sin permiso (error)" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes/${PACIENTE_ID}/informacion-medica/${REGISTRO_ID}/historial</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">GET</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+</HTTPSamplerProxy>
+<hashTree>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras de la peticion" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+  <elementProp name="" elementType="Header">
+    <stringProp name="Header.name">X-Medico-Id</stringProp>
+    <stringProp name="Header.value">${RECEPCION_ID}</stringProp>
+  </elementProp>
+  </collectionProp>
+</HeaderManager>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 403" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1120">403</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 403</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">true</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Criterio 8: GET medico inexistente (error)" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes/${PACIENTE_ID}/informacion-medica</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">GET</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+</HTTPSamplerProxy>
+<hashTree>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras de la peticion" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+  <elementProp name="" elementType="Header">
+    <stringProp name="Header.name">X-Medico-Id</stringProp>
+    <stringProp name="Header.value">99999999</stringProp>
+  </elementProp>
+  </collectionProp>
+</HeaderManager>
+<hashTree/>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 404" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1121">404</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 404</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">true</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Limpiar: DELETE medico con rol MEDICO" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/medicos/${MEDICO_ID}</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">DELETE</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+</HTTPSamplerProxy>
+<hashTree>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 200" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1122">200</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 200</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Limpiar: DELETE medico con rol RECEPCION" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/medicos/${RECEPCION_ID}</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">DELETE</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+</HTTPSamplerProxy>
+<hashTree>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 200" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1123">200</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 200</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Limpiar: DELETE paciente de la prueba" enabled="true">
+  <stringProp name="HTTPSampler.path">/api/pacientes/${PACIENTE_ID}</stringProp>
+  <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+  <stringProp name="HTTPSampler.method">DELETE</stringProp>
+  <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+</HTTPSamplerProxy>
+<hashTree>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Codigo 204" enabled="true">
+  <collectionProp name="Asserion.test_strings">
+    <stringProp name="1124">204</stringProp>
+  </collectionProp>
+  <stringProp name="Assertion.custom_message">Se esperaba el codigo 204</stringProp>
+  <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+  <boolProp name="Assertion.assume_success">false</boolProp>
+  <intProp name="Assertion.test_type">8</intProp>
+</ResponseAssertion>
+<hashTree/>
+</hashTree>
+</hashTree>
+<ConfigTestElement guiclass="HttpDefaultsGui" testclass="ConfigTestElement" testname="Servidor" enabled="true">
+  <stringProp name="HTTPSampler.domain">${__P(HOST,localhost)}</stringProp>
+  <stringProp name="HTTPSampler.port">${__P(PUERTO,8080)}</stringProp>
+  <stringProp name="HTTPSampler.protocol">${__P(PROTOCOLO,http)}</stringProp>
+  <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="HTTPArgumentsPanel" testclass="Arguments" testname="User Defined Variables">
+    <collectionProp name="Arguments.arguments"/>
+  </elementProp>
+  <stringProp name="HTTPSampler.implementation">HttpClient4</stringProp>
+</ConfigTestElement>
+<hashTree/>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras JSON" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+    <elementProp name="" elementType="Header">
+      <stringProp name="Header.name">Content-Type</stringProp>
+      <stringProp name="Header.value">application/json</stringProp>
+    </elementProp>
+  </collectionProp>
+</HeaderManager>
+<hashTree/>
+<Arguments guiclass="ArgumentsPanel" testclass="Arguments" testname="Datos de prueba" enabled="true">
+  <collectionProp name="Arguments.arguments">
+    <elementProp name="UNICO" elementType="Argument">
+      <stringProp name="Argument.name">UNICO</stringProp>
+      <stringProp name="Argument.value">${__time(ddHHmmssSSS)}</stringProp>
+      <stringProp name="Argument.metadata">=</stringProp>
+    </elementProp>
+    <elementProp name="ADMIN_ID" elementType="Argument">
+      <stringProp name="Argument.name">ADMIN_ID</stringProp>
+      <stringProp name="Argument.value">${__P(ADMIN_ID,)}</stringProp>
+      <stringProp name="Argument.metadata">=</stringProp>
+    </elementProp>
+  </collectionProp>
+</Arguments>
+<hashTree/>
+<ResultCollector guiclass="ViewResultsFullVisualizer" testclass="ResultCollector" testname="View Results Tree">
+  <boolProp name="ResultCollector.error_logging">false</boolProp>
+  <objProp>
+    <name>saveConfig</name>
+    <value class="SampleSaveConfiguration">
+      <time>true</time>
+      <latency>true</latency>
+      <timestamp>true</timestamp>
+      <success>true</success>
+      <label>true</label>
+      <code>true</code>
+      <message>true</message>
+      <threadName>true</threadName>
+      <dataType>true</dataType>
+      <encoding>false</encoding>
+      <assertions>true</assertions>
+      <subresults>true</subresults>
+      <responseData>false</responseData>
+      <samplerData>false</samplerData>
+      <xml>false</xml>
+      <fieldNames>true</fieldNames>
+      <responseHeaders>false</responseHeaders>
+      <requestHeaders>false</requestHeaders>
+      <responseDataOnError>false</responseDataOnError>
+      <saveAssertionResultsFailureMessage>true</saveAssertionResultsFailureMessage>
+      <assertionsResultsToSave>0</assertionsResultsToSave>
+      <bytes>true</bytes>
+      <sentBytes>true</sentBytes>
+      <url>true</url>
+      <threadCounts>true</threadCounts>
+      <idleTime>true</idleTime>
+      <connectTime>true</connectTime>
+    </value>
+  </objProp>
+  <stringProp name="filename"></stringProp>
+</ResultCollector>
+<hashTree/>
+</hashTree>
+</hashTree>
+</jmeterTestPlan>

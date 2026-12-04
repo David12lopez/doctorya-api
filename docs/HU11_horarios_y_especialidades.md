@@ -60,3 +60,9 @@ La colección `postman/HU11_horarios_y_especialidades.postman_collection.json` r
 crea sus propios datos (carpeta 0, con valores únicos). Se corre completa con *Run collection*; `baseUrl` vale `http://localhost:8081`.
 Valida, entre otros: asignar especialidades, horarios sin cruces, que los horarios aparezcan en la disponibilidad y que no se pueda
 agendar fuera del horario del médico ni eliminar un horario con citas futuras.
+
+## Pruebas con JMeter
+El plan `jmeter/HU11_HorariosYEspecialidades.jmx` (25 peticiones, 43 aserciones) recorre los 10 criterios, igual que la colección de Postman,
+y lo ejecuta el pipeline junto con los demás planes. Crea sus datos con valores únicos, calcula las fechas (la cita se agenda en el día de
+hoy más 2) y al final cancela la cita y elimina el horario, el médico y el paciente.
+Para correrlo: `jmeter -n -t jmeter/HU11_HorariosYEspecialidades.jmx -JHOST=localhost -JPUERTO=8080 -l resultado.jtl`.

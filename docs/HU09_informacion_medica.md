@@ -52,3 +52,11 @@ La colección `postman/HU09_informacion_medica.postman_collection.json` cubre lo
 validaciones, versiones e historial, y el acceso restringido. Antes de correrla defina la variable `administradorId` con el id de un
 administrador vigente (HU12); el resto de los datos los crea la carpeta 0. Se corre completa con *Run collection*.
 Si todavía no hay ningún administrador, el primero se asigna sin encabezado: cree un médico y envíe `PUT /api/medicos/{id}/rol` con `{"rolId": 1}`.
+
+## Pruebas con JMeter
+El plan `jmeter/HU09_InformacionMedica.jmx` (31 peticiones, 81 aserciones) cubre los criterios de aceptación y lo ejecuta el pipeline.
+Para el acceso por permisos necesita un administrador vigente (HU12):
+- **Sin parámetros** crea el primer administrador, lo que solo funciona en una base **sin** administradores (como la del pipeline).
+- **Con `-JADMIN_ID=<id>`** usa ese administrador y se puede repetir en una base que ya tiene uno:
+  `jmeter -n -t jmeter/HU09_InformacionMedica.jmx -JHOST=localhost -JPUERTO=8080 -JADMIN_ID=15 -l resultado.jtl`.
+Al final elimina los médicos y el paciente de la prueba; el administrador queda.
