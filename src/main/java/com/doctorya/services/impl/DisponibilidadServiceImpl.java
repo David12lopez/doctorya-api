@@ -13,10 +13,10 @@ import com.doctorya.repositories.IMedicoRepository;
 import com.doctorya.services.IDisponibilidadService;
 import com.doctorya.services.IOcupacionCitas;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import com.doctorya.exception.RecursoNoEncontradoException;
+import com.doctorya.exception.SolicitudInvalidaException;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -50,7 +50,7 @@ public class DisponibilidadServiceImpl implements IDisponibilidadService {
     public DisponibilidadResponse consultar(Integer especialidadId, Long medicoId, LocalDate desde, LocalDate hasta) {
         validarParametros(especialidadId, medicoId, desde, hasta);
         Especialidad especialidad = especialidadId == null ? null : especialidadRepository.findById(especialidadId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Especialidad no encontrada"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Especialidad no encontrada"));
 
         LocalDateTime ahora = LocalDateTime.now(reloj);
         List<EspacioDisponibleResponse> espacios = new ArrayList<>();
@@ -94,24 +94,23 @@ public class DisponibilidadServiceImpl implements IDisponibilidadService {
 
     private void validarParametros(Integer especialidadId, Long medicoId, LocalDate desde, LocalDate hasta) {
         if (especialidadId == null && medicoId == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indique la especialidad o el médico");
+            throw new SolicitudInvalidaException("Indique la especialidad o el médico");
         }
         if (desde == null || hasta == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Las fechas desde y hasta son obligatorias");
+            throw new SolicitudInvalidaException("Las fechas desde y hasta son obligatorias");
         }
         if (hasta.isBefore(desde)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha hasta no puede ser anterior a la fecha desde");
+            throw new SolicitudInvalidaException("La fecha hasta no puede ser anterior a la fecha desde");
         }
         if (ChronoUnit.DAYS.between(desde, hasta) + 1 > MAXIMO_DIAS) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "El rango de fechas no puede superar " + MAXIMO_DIAS + " días");
+            throw new SolicitudInvalidaException("El rango de fechas no puede superar " + MAXIMO_DIAS + " días");
         }
     }
 
     private List<Medico> medicosAConsultar(Especialidad especialidad, Long medicoId) {
         if (medicoId != null) {
             Medico medico = medicoRepository.findById(medicoId).orElseThrow(() ->
-                    new ResponseStatusException(HttpStatus.NOT_FOUND, "Médico no encontrado"));
+                    new RecursoNoEncontradoException("Médico no encontrado"));
             if (!medico.isActivo()) {
                 return List.of();
             }

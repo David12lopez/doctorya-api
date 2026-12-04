@@ -10,10 +10,11 @@ import com.doctorya.repositories.IMedicoRepository;
 import com.doctorya.services.IHorarioAtencionService;
 import com.doctorya.services.IOcupacionCitas;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import com.doctorya.exception.ConflictoException;
+import com.doctorya.exception.RecursoNoEncontradoException;
+import com.doctorya.exception.SolicitudInvalidaException;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -76,29 +77,25 @@ public class HorarioAtencionServiceImpl implements IHorarioAtencionService {
     private void validar(Long medicoId, Long idActual, HorarioAtencionRequest r) {
         int duracion = duracionDe(r);
         if (!r.getHoraFin().isAfter(r.getHoraInicio())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "La hora de fin debe ser mayor que la hora de inicio");
+            throw new SolicitudInvalidaException("La hora de fin debe ser mayor que la hora de inicio");
         }
         long minutos = Duration.between(r.getHoraInicio(), r.getHoraFin()).toMinutes();
         boolean horasExactas = r.getHoraInicio().getSecond() == 0 && r.getHoraFin().getSecond() == 0;
         if (!horasExactas || minutos % duracion != 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "El bloque debe ser un múltiplo exacto de la duración de la cita (" + duracion + " minutos)");
+            throw new SolicitudInvalidaException("El bloque debe ser un múltiplo exacto de la duración de la cita (" + duracion + " minutos)");
         }
         boolean cruce = horarioRepository.findByMedico_IdAndDiaSemana(medicoId, r.getDiaSemana()).stream()
                 .filter(h -> !h.getId().equals(idActual))
                 .anyMatch(h -> r.getHoraInicio().isBefore(h.getHoraFin()) && r.getHoraFin().isAfter(h.getHoraInicio()));
         if (cruce) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "El horario se cruza con otro bloque del mismo médico en ese día");
+            throw new ConflictoException("El horario se cruza con otro bloque del mismo médico en ese día");
         }
     }
 
     private void rechazarSiTieneCitasFuturas(HorarioAtencion h, String accion) {
         if (ocupacionCitas.hayCitasFuturasEnBloque(h.getMedico().getId(), h.getDiaSemana(),
                 h.getHoraInicio(), h.getHoraFin(), LocalDateTime.now(reloj))) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "No es posible " + accion + " el horario porque tiene citas futuras activas");
+            throw new ConflictoException("No es posible " + accion + " el horario porque tiene citas futuras activas");
         }
     }
 
@@ -115,12 +112,12 @@ public class HorarioAtencionServiceImpl implements IHorarioAtencionService {
 
     private Medico buscarMedico(Long id) {
         return medicoRepository.findById(id).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Médico no encontrado"));
+                new RecursoNoEncontradoException("Médico no encontrado"));
     }
 
     private HorarioAtencion buscarHorario(Long medicoId, Long horarioId) {
         return horarioRepository.findByIdAndMedico_Id(horarioId, medicoId).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Horario no encontrado"));
+                new RecursoNoEncontradoException("Horario no encontrado"));
     }
 
     private HorarioAtencionResponse convertir(HorarioAtencion h) {

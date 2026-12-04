@@ -1,20 +1,30 @@
 package com.doctorya.services.impl;
-import com.doctorya.dtos.*;
+import com.doctorya.dtos.CitaResponse;
+import com.doctorya.dtos.CrearCitaRequest;
+import com.doctorya.dtos.CrearCitaResponse;
 import com.doctorya.entities.Cita;
-import com.doctorya.repositories.*;
+import com.doctorya.entities.TipoEstadoCita;
+import com.doctorya.repositories.ICitaRepository;
+import com.doctorya.repositories.IEspecialidadRepository;
+import com.doctorya.repositories.IEstadoCitaRepository;
+import com.doctorya.repositories.IMedicoRepository;
+import com.doctorya.repositories.IPacienteRepository;
 import com.doctorya.services.ICitaService;
 import com.doctorya.services.IDisponibilidadService;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-import java.time.*;
+import com.doctorya.exception.ConflictoException;
+import com.doctorya.exception.RecursoNoEncontradoException;
+import com.doctorya.exception.SolicitudInvalidaException;
+import java.time.Clock;
+import java.time.LocalDateTime;
 @Service @RequiredArgsConstructor
 public class CitaServiceImpl implements ICitaService {
-    private static final int AGENDADA=1;
+    // Valor de slot_ocupado de una cita activa; la restriccion uk_cita_slot solo cuenta estos valores.
+    private static final int SLOT_OCUPADO=1;
     private final ICitaRepository citas;
     private final IPacienteRepository pacientes;
     private final IMedicoRepository medicos;
@@ -28,31 +38,30 @@ public class CitaServiceImpl implements ICitaService {
     @Override @Transactional
     public CrearCitaResponse crearCita(CrearCitaRequest request) {
         if(request != null && (request.getFechaHoraInicio() == null || request.getFechaHoraInicio().getYear() > 9999 || !request.getFechaHoraInicio().isAfter(LocalDateTime.now(reloj))))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Fecha inválida");
+            throw new SolicitudInvalidaException("Fecha inválida");
         if(request==null || !validator.validate(request).isEmpty())
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Datos inválidos");
+            throw new SolicitudInvalidaException("Datos inválidos");
         var paciente=pacientes.findByIdAndActivoTrue(request.getPacienteId()).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND,"Paciente no encontrado"));
+                new RecursoNoEncontradoException("Paciente no encontrado"));
         var medico=medicos.bloquearPorId(request.getMedicoId()).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND,"Médico no encontrado"));
+                new RecursoNoEncontradoException("Médico no encontrado"));
         if (!medico.isActivo())
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "No es posible agendar una cita con un médico inactivo");
+            throw new ConflictoException("No es posible agendar una cita con un médico inactivo");
         var especialidad=especialidades.findById(request.getEspecialidadId()).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND,"Especialidad no encontrada"));
+                new RecursoNoEncontradoException("Especialidad no encontrada"));
         // HU11 comprueba especialidad, bloque semanal y duración del espacio.
         if(!disponibilidad.esHorarioHabilitado(medico.getId(),especialidad.getId(),request.getFechaHoraInicio()))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Horario no disponible, seleccione otro");
+            throw new SolicitudInvalidaException("Horario no disponible, seleccione otro");
         int duracion=disponibilidad.duracionDelEspacio(medico.getId(),request.getFechaHoraInicio())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,"Horario no disponible, seleccione otro"));
-        if(citas.existsByMedico_IdAndFechaHoraInicioAndSlotOcupado(medico.getId(),request.getFechaHoraInicio(),1))
+                .orElseThrow(() -> new SolicitudInvalidaException("Horario no disponible, seleccione otro"));
+        if(horarioOcupado(medico.getId(),request.getFechaHoraInicio()))
             throw ocupado();
         Cita cita=new Cita();
         cita.setPaciente(paciente); cita.setMedico(medico); cita.setEspecialidad(especialidad);
         cita.setFechaHoraInicio(request.getFechaHoraInicio()); cita.setDuracionMin(duracion);
-        cita.setEstado(estados.findById(AGENDADA).orElseThrow(() ->
+        cita.setEstado(estados.findById(TipoEstadoCita.AGENDADA.getId()).orElseThrow(() ->
                 new IllegalStateException("Falta el estado AGENDADA en el catálogo de citas")));
-        cita.setSlotOcupado(1);
+        cita.setSlotOcupado(SLOT_OCUPADO);
         try {
             // La restricción también protege frente a dos solicitudes simultáneas.
             citas.saveAndFlush(cita);
@@ -70,11 +79,16 @@ public class CitaServiceImpl implements ICitaService {
     }
 
     @Override @Transactional(readOnly=true)
+    public boolean horarioOcupado(Long medicoId, java.time.LocalDateTime inicio) {
+        return citas.existsByMedico_IdAndFechaHoraInicioAndSlotOcupado(medicoId,inicio,SLOT_OCUPADO);
+    }
+
+    @Override @Transactional(readOnly=true)
     public CitaResponse consultar(Long citaId) {
         if(citaId==null || citaId<=0)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"ID de cita inválido");
+            throw new SolicitudInvalidaException("ID de cita inválido");
         Cita c=citas.findById(citaId).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND,"Cita no encontrada"));
+                new RecursoNoEncontradoException("Cita no encontrada"));
         return new CitaResponse(c.getCitaId(),c.getPaciente().getId(),
                 c.getPaciente().getNombres() + " " + c.getPaciente().getApellidos(),
                 c.getMedico().getId(), c.getMedico().getNombres() + " " + c.getMedico().getApellidos(),
@@ -83,8 +97,7 @@ public class CitaServiceImpl implements ICitaService {
                 c.getEstado().getId(),c.getEstado().getNombre());
     }
 
-    private ResponseStatusException ocupado() {
-        return new ResponseStatusException(HttpStatus.CONFLICT,
-                "Horario no disponible, seleccione otro");
+    private ConflictoException ocupado() {
+        return new ConflictoException("Horario no disponible, seleccione otro");
     }
 }

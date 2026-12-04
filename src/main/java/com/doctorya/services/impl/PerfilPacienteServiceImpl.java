@@ -8,10 +8,12 @@ import com.doctorya.mappers.PerfilPacienteMapper;
 import com.doctorya.repositories.IPacienteRepository;
 import com.doctorya.services.IPerfilPacienteService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import com.doctorya.exception.AccesoDenegadoException;
+import com.doctorya.exception.ConflictoException;
+import com.doctorya.exception.NoAutenticadoException;
+import com.doctorya.exception.RecursoNoEncontradoException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -85,16 +87,13 @@ public class PerfilPacienteServiceImpl implements IPerfilPacienteService {
     // (el mismo enfoque provisional que usa HU12 con X-Administrador-Id).
     private Paciente buscarPerfilPropio(Integer pacienteId, Integer usuarioId) {
         if (usuarioId == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
-                    "Debe identificarse para consultar o modificar el perfil (encabezado X-Paciente-Id)");
+            throw new NoAutenticadoException("Debe identificarse para consultar o modificar el perfil (encabezado X-Paciente-Id)");
         }
         if (!usuarioId.equals(pacienteId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Solo el titular puede consultar o modificar este perfil");
+            throw new AccesoDenegadoException("Solo el titular puede consultar o modificar este perfil");
         }
         return pacienteRepository.findByIdAndActivoTrue(pacienteId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Paciente no encontrado"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Paciente no encontrado"));
     }
 
     // Criterio 6: el nuevo email no puede pertenecer a otro paciente (activo o dado de baja).
@@ -102,8 +101,7 @@ public class PerfilPacienteServiceImpl implements IPerfilPacienteService {
         pacienteRepository.findByEmail(email)
                 .filter(otro -> !otro.getId().equals(pacienteId))
                 .ifPresent(otro -> {
-                    throw new ResponseStatusException(HttpStatus.CONFLICT,
-                            "El email ya está registrado por otro paciente; ingrese un email diferente");
+                    throw new ConflictoException("El email ya está registrado por otro paciente; ingrese un email diferente");
                 });
     }
 

@@ -4,7 +4,8 @@ import com.doctorya.services.IOcupacionCitas;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.time.*;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.Set;
 import java.util.stream.Collectors;
 @Service @RequiredArgsConstructor @Transactional(readOnly=true)

@@ -26,10 +26,11 @@ import com.doctorya.repositories.IMedicoRepository;
 import com.doctorya.repositories.IOfertaListaEsperaRepository;
 import com.doctorya.repositories.ISolicitudListaEsperaRepository;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import com.doctorya.exception.ConflictoException;
+import com.doctorya.exception.RecursoNoEncontradoException;
+import com.doctorya.exception.SolicitudInvalidaException;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -112,8 +113,7 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
                 .anyMatch(s -> s.getEspecialidad().getId().equals(especialidad.getId())
                         && Objects.equals(idMedico(s.getMedico()), idMedico(medico)));
         if (yaInscrito) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "El paciente ya está en esta lista de espera");
+            throw new ConflictoException("El paciente ya está en esta lista de espera");
         }
 
         SolicitudListaEspera solicitud = new SolicitudListaEspera();
@@ -160,8 +160,7 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
     public void cancelar(Long id) {
         SolicitudListaEspera solicitud = buscarSolicitud(id);
         if (!ACTIVAS.contains(solicitud.getEstado())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "La solicitud ya no está en la lista de espera");
+            throw new ConflictoException("La solicitud ya no está en la lista de espera");
         }
         // Si tenia un horario ofrecido, se libera para el siguiente paciente.
         var ofertaPendiente = ofertaRepository
@@ -190,7 +189,7 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
         validarQueAtiendeLaEspecialidad(medico, especialidad);
         if (horarioRepository.existsByMedico_IdAndFechaHoraAndEstadoIn(
                 medico.getId(), request.getFechaHora(), HORARIO_VIGENTE)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El horario ya fue registrado");
+            throw new ConflictoException("El horario ya fue registrado");
         }
 
         HorarioLiberado horario = new HorarioLiberado();
@@ -272,12 +271,12 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
 
     private Paciente buscarPaciente(Integer id) {
         return pacienteRepository.findByIdAndActivoTrue(id).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Paciente no encontrado"));
+                new RecursoNoEncontradoException("Paciente no encontrado"));
     }
 
     private Medico buscarMedico(Long id) {
         return medicoRepository.findById(id).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Médico no encontrado"));
+                new RecursoNoEncontradoException("Médico no encontrado"));
     }
 
     private Especialidad buscarEspecialidad(Integer id) {
@@ -289,7 +288,7 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
             throw datosInvalidos();
         }
         return solicitudRepository.findById(id).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Solicitud no encontrada"));
+                new RecursoNoEncontradoException("Solicitud no encontrada"));
     }
 
     private OfertaListaEspera buscarOferta(Long id) {
@@ -297,14 +296,13 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
             throw datosInvalidos();
         }
         return ofertaRepository.findById(id).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Oferta no encontrada"));
+                new RecursoNoEncontradoException("Oferta no encontrada"));
     }
 
     // La especialidad debe estar asignada al medico (HU11).
     private void validarQueAtiendeLaEspecialidad(Medico medico, Especialidad especialidad) {
         if (!medicoEspecialidadRepository.existsByMedico_IdAndEspecialidad_Id(medico.getId(), especialidad.getId())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "El médico no atiende la especialidad seleccionada");
+            throw new SolicitudInvalidaException("El médico no atiende la especialidad seleccionada");
         }
     }
 
@@ -316,8 +314,8 @@ public class ListaEsperaServiceImpl implements IListaEsperaService {
         return LocalDateTime.now(reloj);
     }
 
-    private ResponseStatusException datosInvalidos() {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Datos inválidos");
+    private SolicitudInvalidaException datosInvalidos() {
+        return new SolicitudInvalidaException("Datos inválidos");
     }
 
     private SolicitudListaEsperaResponse convertirSolicitud(SolicitudListaEspera s) {

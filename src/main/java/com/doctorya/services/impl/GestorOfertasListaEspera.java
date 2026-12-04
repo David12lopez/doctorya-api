@@ -10,7 +10,6 @@ import com.doctorya.entities.HorarioLiberado;
 import com.doctorya.entities.OfertaListaEspera;
 import com.doctorya.entities.SolicitudListaEspera;
 import com.doctorya.mappers.ListaEsperaMapper;
-import com.doctorya.repositories.ICitaRepository;
 import com.doctorya.repositories.IHorarioLiberadoRepository;
 import com.doctorya.repositories.IOfertaListaEsperaRepository;
 import com.doctorya.repositories.ISolicitudListaEsperaRepository;
@@ -20,10 +19,11 @@ import com.doctorya.services.OfertaListaEsperaCreada;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import com.doctorya.exception.ConflictoException;
+import com.doctorya.exception.RecursoNoEncontradoException;
+import com.doctorya.exception.SolicitudInvalidaException;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -40,7 +40,6 @@ public class GestorOfertasListaEspera {
     private final IOfertaListaEsperaRepository ofertaRepository;
     private final INotificacionService notificacionService;
     private final ICitaService citaService;
-    private final ICitaRepository citaRepository;
     private final ListaEsperaMapper mapper;
     private final Clock reloj;
     private final ApplicationEventPublisher eventos;
@@ -52,7 +51,6 @@ public class GestorOfertasListaEspera {
                                     IOfertaListaEsperaRepository ofertaRepository,
                                     INotificacionService notificacionService,
                                     ICitaService citaService,
-                                    ICitaRepository citaRepository,
                                     ListaEsperaMapper mapper,
                                     Clock reloj,
                                     ApplicationEventPublisher eventos,
@@ -62,7 +60,6 @@ public class GestorOfertasListaEspera {
         this.ofertaRepository = ofertaRepository;
         this.notificacionService = notificacionService;
         this.citaService = citaService;
-        this.citaRepository = citaRepository;
         this.mapper = mapper;
         this.reloj = reloj;
         this.eventos = eventos;
@@ -80,8 +77,7 @@ public class GestorOfertasListaEspera {
 
         // Si alguien reservo ese horario mientras el paciente decidia, la oferta ya no sirve: el paciente
         // conserva su lugar en la lista y el horario deja de ofrecerse. El controlador responde 409.
-        if (citaRepository.existsByMedico_IdAndFechaHoraInicioAndSlotOcupado(
-                horario.getMedico().getId(), horario.getFechaHora(), 1)) {
+        if (citaService.horarioOcupado(horario.getMedico().getId(), horario.getFechaHora())) {
             oferta.setEstado(EstadoOferta.VENCIDA);
             oferta.setFechaRespuesta(ahora());
             horario.setEstado(EstadoHorario.EXPIRADO);
@@ -213,14 +209,12 @@ public class GestorOfertasListaEspera {
             throw datosInvalidos();
         }
         OfertaListaEspera oferta = ofertaRepository.buscarParaActualizar(id).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Oferta no encontrada"));
+                new RecursoNoEncontradoException("Oferta no encontrada"));
         if (oferta.getEstado() != EstadoOferta.PENDIENTE) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "La oferta ya no está disponible");
+            throw new ConflictoException("La oferta ya no está disponible");
         }
         if (oferta.getFechaLimite().isBefore(ahora())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "El tiempo para responder la oferta ya venció");
+            throw new ConflictoException("El tiempo para responder la oferta ya venció");
         }
         return oferta;
     }
@@ -229,8 +223,8 @@ public class GestorOfertasListaEspera {
         return LocalDateTime.now(reloj);
     }
 
-    private ResponseStatusException datosInvalidos() {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Datos inválidos");
+    private SolicitudInvalidaException datosInvalidos() {
+        return new SolicitudInvalidaException("Datos inválidos");
     }
 
     private OfertaResponse convertirOferta(OfertaListaEspera o) {

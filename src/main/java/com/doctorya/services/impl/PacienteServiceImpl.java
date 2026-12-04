@@ -1,7 +1,12 @@
 package com.doctorya.services.impl;
 
+import com.doctorya.dtos.PacienteParcialRequest;
+import com.doctorya.dtos.PacienteRequest;
+import com.doctorya.dtos.PacienteResponse;
+import com.doctorya.dtos.TipoDocumentoReferencia;
 import com.doctorya.entities.Paciente;
 import com.doctorya.entities.TipoDocumento;
+import com.doctorya.mappers.PacienteMapper;
 import com.doctorya.repositories.IPacienteRepository;
 import com.doctorya.repositories.ITipoDocumentoRepository;
 import com.doctorya.services.IPacienteService;
@@ -9,10 +14,11 @@ import com.doctorya.services.IListaEsperaService;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import com.doctorya.exception.ConflictoException;
+import com.doctorya.exception.RecursoNoEncontradoException;
+import com.doctorya.exception.SolicitudInvalidaException;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -28,78 +34,44 @@ public class PacienteServiceImpl implements IPacienteService {
     private final ITipoDocumentoRepository tipoDocumentoRepository;
     private final IListaEsperaService listaEsperaService;
     private final Validator validator;
+    private final PacienteMapper mapper;
     private final Clock reloj;
 
     @Override
-    public List<Paciente> findAll() {
-        return pacienteRepository.findByActivoTrue();
+    public List<PacienteResponse> findAll() {
+        return pacienteRepository.findByActivoTrue().stream().map(mapper::aRespuesta).toList();
     }
 
     @Override
-    public Paciente findById(Integer id) {
-        return pacienteRepository.findByIdAndActivoTrue(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Paciente no encontrado"));
+    public PacienteResponse findById(Integer id) {
+        return mapper.aRespuesta(buscarActivo(id));
     }
 
     @Override
-    public Paciente save(Paciente paciente) {
-        paciente.setId(null);
-        paciente.setActivo(true);
-        paciente.setFechaBaja(null);
-        paciente.setTipoDocumento(buscarTipoDocumento(paciente.getTipoDocumento()));
-        validarDuplicados(paciente.getTipoDocumento().getId(),
-                paciente.getDocumento(), paciente.getEmail(), null);
-        return pacienteRepository.save(paciente);
+    public PacienteResponse save(PacienteRequest request) {
+        TipoDocumento tipo = buscarTipoDocumento(request.getTipoDocumento());
+        validarDuplicados(tipo.getId(), request.getDocumento(), request.getEmail(), null);
+        return mapper.aRespuesta(pacienteRepository.save(mapper.nuevo(request, tipo)));
     }
 
     @Override
-    public Paciente update(Integer id, Paciente paciente) {
-        Paciente pacienteDb = findById(id);
-        TipoDocumento tipo = buscarTipoDocumento(paciente.getTipoDocumento());
-        validarDuplicados(tipo.getId(), paciente.getDocumento(), paciente.getEmail(), id);
-        pacienteDb.setNombres(paciente.getNombres());
-        pacienteDb.setApellidos(paciente.getApellidos());
-        pacienteDb.setTipoDocumento(tipo);
-        pacienteDb.setDocumento(paciente.getDocumento());
-        pacienteDb.setFechaNacimiento(paciente.getFechaNacimiento());
-        pacienteDb.setTelefono(paciente.getTelefono());
-        pacienteDb.setEmail(paciente.getEmail());
-        pacienteDb.setDireccion(paciente.getDireccion());
-        return pacienteRepository.save(pacienteDb);
+    public PacienteResponse update(Integer id, PacienteRequest request) {
+        Paciente pacienteDb = buscarActivo(id);
+        TipoDocumento tipo = buscarTipoDocumento(request.getTipoDocumento());
+        validarDuplicados(tipo.getId(), request.getDocumento(), request.getEmail(), id);
+        mapper.copiar(request, tipo, pacienteDb);
+        return mapper.aRespuesta(pacienteRepository.save(pacienteDb));
     }
 
     @Override
-    public Paciente patch(Integer id, Paciente paciente) {
-        Paciente pacienteDb = findById(id);
-        if (paciente.getNombres() != null) {
-            pacienteDb.setNombres(paciente.getNombres());
-        }
-        if (paciente.getApellidos() != null) {
-            pacienteDb.setApellidos(paciente.getApellidos());
-        }
-        if (paciente.getTipoDocumento() != null) {
-            pacienteDb.setTipoDocumento(buscarTipoDocumento(paciente.getTipoDocumento()));
-        }
-        if (paciente.getDocumento() != null) {
-            pacienteDb.setDocumento(paciente.getDocumento());
-        }
-        if (paciente.getFechaNacimiento() != null) {
-            pacienteDb.setFechaNacimiento(paciente.getFechaNacimiento());
-        }
-        if (paciente.getTelefono() != null) {
-            pacienteDb.setTelefono(paciente.getTelefono());
-        }
-        if (paciente.getEmail() != null) {
-            pacienteDb.setEmail(paciente.getEmail());
-        }
-        if (paciente.getDireccion() != null) {
-            pacienteDb.setDireccion(paciente.getDireccion());
-        }
+    public PacienteResponse patch(Integer id, PacienteParcialRequest cambios) {
+        Paciente pacienteDb = buscarActivo(id);
+        TipoDocumento tipo = cambios.getTipoDocumento() == null ? null : buscarTipoDocumento(cambios.getTipoDocumento());
+        mapper.aplicar(cambios, tipo, pacienteDb);
         validarPaciente(pacienteDb);
         validarDuplicados(pacienteDb.getTipoDocumento().getId(),
                 pacienteDb.getDocumento(), pacienteDb.getEmail(), id);
-        return pacienteRepository.save(pacienteDb);
+        return mapper.aRespuesta(pacienteRepository.save(pacienteDb));
     }
 
     // Baja logica: el paciente queda inactivo y conserva su historico. Si sigue activo en una
@@ -107,10 +79,9 @@ public class PacienteServiceImpl implements IPacienteService {
     @Override
     @Transactional
     public void deleteById(Integer id) {
-        Paciente paciente = findById(id);
+        Paciente paciente = buscarActivo(id);
         if (listaEsperaService.estaActivoEnListaDeEspera(id)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "No es posible eliminar al paciente porque está activo en una lista de espera");
+            throw new ConflictoException("No es posible eliminar al paciente porque está activo en una lista de espera");
         }
         paciente.setActivo(false);
         paciente.setFechaBaja(LocalDateTime.now(reloj));
@@ -119,27 +90,29 @@ public class PacienteServiceImpl implements IPacienteService {
 
     @Override
     @Transactional
-    public Paciente reactivar(Integer id) {
+    public PacienteResponse reactivar(Integer id) {
         Paciente paciente = pacienteRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Paciente no encontrado"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Paciente no encontrado"));
         if (paciente.isActivo()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El paciente ya está activo");
+            throw new ConflictoException("El paciente ya está activo");
         }
         paciente.setActivo(true);
         paciente.setFechaBaja(null);
-        return pacienteRepository.save(paciente);
+        return mapper.aRespuesta(pacienteRepository.save(paciente));
+    }
+
+    private Paciente buscarActivo(Integer id) {
+        return pacienteRepository.findByIdAndActivoTrue(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Paciente no encontrado"));
     }
 
     // Busca el tipo completo en el catalogo a partir del id recibido.
-    private TipoDocumento buscarTipoDocumento(TipoDocumento tipo) {
+    private TipoDocumento buscarTipoDocumento(TipoDocumentoReferencia tipo) {
         if (tipo == null || tipo.getId() == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "El tipo de documento es obligatorio");
+            throw new SolicitudInvalidaException("El tipo de documento es obligatorio");
         }
         return tipoDocumentoRepository.findById(tipo.getId())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST, "El tipo de documento no es válido"));
+                .orElseThrow(() -> new SolicitudInvalidaException("El tipo de documento no es válido"));
     }
 
     // Valida el paciente completo, ya con los cambios del PATCH aplicados.
@@ -150,7 +123,7 @@ public class PacienteServiceImpl implements IPacienteService {
                     .map(ConstraintViolation::getMessage)
                     .sorted()
                     .collect(Collectors.joining("; "));
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, mensaje);
+            throw new SolicitudInvalidaException(mensaje);
         }
     }
 
@@ -170,13 +143,11 @@ public class PacienteServiceImpl implements IPacienteService {
                 });
     }
 
-    private ResponseStatusException conflicto(Paciente existente, String dato) {
+    private ConflictoException conflicto(Paciente existente, String dato) {
         if (existente.isActivo()) {
-            return new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Ya existe un paciente con ese " + dato);
+            return new ConflictoException("Ya existe un paciente con ese " + dato);
         }
-        return new ResponseStatusException(HttpStatus.CONFLICT,
-                "Ya existe un paciente dado de baja con ese " + dato
+        return new ConflictoException("Ya existe un paciente dado de baja con ese " + dato
                         + ". Reactívelo con POST /api/pacientes/" + existente.getId() + "/reactivacion");
     }
 }

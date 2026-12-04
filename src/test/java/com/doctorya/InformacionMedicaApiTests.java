@@ -1,24 +1,23 @@
 package com.doctorya;
 
-import com.doctorya.dtos.acceso.AccesoResponse;
+import com.doctorya.dtos.AccesoResponse;
 import com.doctorya.entities.Paciente;
 import com.doctorya.repositories.IMedicoRepository;
 import com.doctorya.repositories.IPacienteRepository;
 import com.doctorya.repositories.IRegistroMedicoRepository;
 import com.doctorya.repositories.ITipoDocumentoRepository;
-import com.doctorya.services.acceso.IAccesoService;
+import com.doctorya.services.IAccesoService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.web.server.ResponseStatusException;
+import com.doctorya.exception.RecursoNoEncontradoException;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -185,7 +184,7 @@ class InformacionMedicaApiTests {
     @Test
     void medicoInexistenteDevuelve404() throws Exception {
         when(accesoService.consultarAcceso(anyLong()))
-                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Médico no encontrado"));
+                .thenThrow(new RecursoNoEncontradoException("Médico no encontrado"));
 
         mvc.perform(get("/api/pacientes/{id}/informacion-medica", ana).header("X-Medico-Id", 999999))
                 .andExpect(status().isNotFound())

@@ -7,6 +7,12 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.server.ResponseStatusException;
+import com.doctorya.exception.AccesoDenegadoException;
+import com.doctorya.exception.ConflictoException;
+import com.doctorya.exception.NegocioException;
+import com.doctorya.exception.NoAutenticadoException;
+import com.doctorya.exception.RecursoNoEncontradoException;
+import com.doctorya.exception.SolicitudInvalidaException;
 
 import java.sql.SQLException;
 
@@ -65,6 +71,27 @@ class ApiExceptionHandlerTests {
                 manejador.manejarIntegridad(new DataIntegrityViolationException("sin causa SQL"));
 
         assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+
+    @Test
+    void cadaErrorDeNegocioTieneSuCodigoHttp() {
+        assertThat(codigo(new RecursoNoEncontradoException("x"))).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(codigo(new SolicitudInvalidaException("x"))).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(codigo(new ConflictoException("x"))).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(codigo(new AccesoDenegadoException("x"))).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(codigo(new NoAutenticadoException("x"))).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void elErrorDeNegocioConservaSuMensaje() {
+        ResponseEntity<ErrorResponse> respuesta =
+                manejador.manejarNegocio(new RecursoNoEncontradoException("Paciente no encontrado"));
+
+        assertThat(respuesta.getBody().getMensaje()).isEqualTo("Paciente no encontrado");
+    }
+
+    private HttpStatus codigo(NegocioException e) {
+        return HttpStatus.valueOf(manejador.manejarNegocio(e).getStatusCode().value());
     }
 
     @Test

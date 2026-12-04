@@ -1,5 +1,6 @@
 package com.doctorya.services.impl;
 
+import com.doctorya.entities.TipoEstadoCita;
 import com.doctorya.services.IMedicoService;
 import com.doctorya.dtos.ActualizarMedicoRequest;
 import com.doctorya.dtos.CrearMedicoRequest;
@@ -12,10 +13,11 @@ import com.doctorya.repositories.ITipoDocumentoRepository;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import com.doctorya.repositories.ICitaRepository;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import com.doctorya.exception.ConflictoException;
+import com.doctorya.exception.RecursoNoEncontradoException;
+import com.doctorya.exception.SolicitudInvalidaException;
 
 import java.util.List;
 
@@ -87,9 +89,8 @@ public class MedicoServiceImpl implements IMedicoService {
     @Override
     public void eliminar(Long id) {
         Medico medico = bloquearMedicoActivo(id);
-        if (citaRepository.existsByMedico_IdAndEstado_Nombre(id, "AGENDADA")) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "No es posible eliminar el médico porque tiene una cita agendada.");
+        if (citaRepository.existsByMedico_IdAndEstado_Nombre(id, TipoEstadoCita.AGENDADA.getNombre())) {
+            throw new ConflictoException("No es posible eliminar el médico porque tiene una cita agendada.");
         }
         medico.setActivo(false);
         medicoRepository.saveAndFlush(medico);
@@ -100,7 +101,7 @@ public class MedicoServiceImpl implements IMedicoService {
     public void reactivar(Long id) {
         Medico medico = bloquearMedico(id);
         if (medico.isActivo()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El médico ya está activo");
+            throw new ConflictoException("El médico ya está activo");
         }
         medico.setActivo(true);
         medicoRepository.saveAndFlush(medico);
@@ -109,7 +110,7 @@ public class MedicoServiceImpl implements IMedicoService {
     private Medico bloquearMedicoActivo(Long id) {
         Medico medico = bloquearMedico(id);
         if (!medico.isActivo()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Médico no encontrado");
+            throw new RecursoNoEncontradoException("Médico no encontrado");
         }
         return medico;
     }
@@ -119,14 +120,14 @@ public class MedicoServiceImpl implements IMedicoService {
             throw datosInvalidos();
         }
         return medicoRepository.bloquearPorId(id).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Médico no encontrado"));
+                new RecursoNoEncontradoException("Médico no encontrado"));
     }
     private Medico buscarMedico(Long id) {
         if (id == null || id <= 0) {
             throw datosInvalidos();
         }
         return medicoRepository.findByIdAndActivoTrue(id).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Médico no encontrado"));
+                new RecursoNoEncontradoException("Médico no encontrado"));
     }
 
     private void asignarDatos(Medico medico, CrearMedicoRequest request) {
@@ -146,7 +147,7 @@ public class MedicoServiceImpl implements IMedicoService {
                 : medicoRepository.existsByTipoDocumento_IdAndNumeroDocumentoAndIdNot(
                         request.getTipoDocumentoId(), request.getNumeroDocumento(), id);
         if (documentoExiste) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Médico ya existente");
+            throw new ConflictoException("Médico ya existente");
         }
         Long idExcluido = id == null ? 0L : id;
         medicoRepository.findFirstByRegistroMedicoAndIdNotOrderByIdAsc(request.getRegistroMedico(), idExcluido)
@@ -164,13 +165,12 @@ public class MedicoServiceImpl implements IMedicoService {
         medico.setFormacion(request.getFormacion());
     }
 
-    private ResponseStatusException duplicado(String campo, Medico existente) {
-        return new ResponseStatusException(HttpStatus.CONFLICT,
-                campo + " ya asociado al médico " + existente.getNombres() + " " + existente.getApellidos());
+    private ConflictoException duplicado(String campo, Medico existente) {
+        return new ConflictoException(campo + " ya asociado al médico " + existente.getNombres() + " " + existente.getApellidos());
     }
 
-    private ResponseStatusException datosInvalidos() {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Datos inválidos");
+    private SolicitudInvalidaException datosInvalidos() {
+        return new SolicitudInvalidaException("Datos inválidos");
     }
 
     // La respuesta muestra los nombres de los catalogos en lugar de sus IDs.

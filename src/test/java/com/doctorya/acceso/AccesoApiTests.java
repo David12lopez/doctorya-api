@@ -1,11 +1,11 @@
 package com.doctorya.acceso;
 
-import com.doctorya.entities.acceso.Permiso;
-import com.doctorya.entities.acceso.Rol;
-import com.doctorya.repositories.acceso.IAccesoMedicoRepository;
-import com.doctorya.repositories.acceso.IAuditoriaPermisosRepository;
-import com.doctorya.repositories.acceso.IPermisoRepository;
-import com.doctorya.repositories.acceso.IRolRepository;
+import com.doctorya.entities.Permiso;
+import com.doctorya.entities.Rol;
+import com.doctorya.repositories.IAccesoMedicoRepository;
+import com.doctorya.repositories.IAuditoriaPermisosRepository;
+import com.doctorya.repositories.IPermisoRepository;
+import com.doctorya.repositories.IRolRepository;
 import com.doctorya.entities.Medico;
 import com.doctorya.entities.PaisTelefono;
 import com.doctorya.entities.TipoDocumento;

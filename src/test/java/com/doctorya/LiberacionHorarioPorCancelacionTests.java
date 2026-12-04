@@ -6,8 +6,7 @@ import com.doctorya.services.IListaEsperaService;
 import com.doctorya.services.impl.LiberacionHorarioPorCancelacion;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import com.doctorya.exception.ConflictoException;
 
 import java.time.LocalDateTime;
 
@@ -39,7 +38,7 @@ class LiberacionHorarioPorCancelacionTests {
 
     @Test
     void siLaListaNoPuedeUsarElHorarioLaCancelacionNoSeDeshace() {
-        doThrow(new ResponseStatusException(HttpStatus.CONFLICT, "El horario ya fue registrado"))
+        doThrow(new ConflictoException("El horario ya fue registrado"))
                 .when(listaEspera).registrarHorarioLiberado(any());
 
         assertThatCode(() -> liberacion.liberar(cita)).doesNotThrowAnyException();
