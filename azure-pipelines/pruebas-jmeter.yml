@@ -1,0 +1,158 @@
+# Pipeline de PRUEBAS DE INTEGRACION de DoctorYa en Azure DevOps.
+# Ejecuta todos los planes de JMeter (jmeter/*.jmx) contra la API y publica:
+#   - el reporte HTML de cada plan (artefacto "reporte-jmeter-html"),
+#   - cada peticion como prueba en la pestana "Tests" del pipeline.
+# Por defecto levanta la API y MySQL con Docker Compose dentro del agente. Al ejecutarlo a mano
+# se puede elegir "servidor" para probar la API desplegada en Lightsail.
+# Configuracion necesaria en Azure DevOps: ver docs/azure-devops.md.
+
+trigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
+
+parameters:
+  - name: destino
+    displayName: Contra que API ejecutar JMeter
+    type: string
+    default: docker
+    values:
+      - docker
+      - servidor
+  - name: pestanaHtml
+    displayName: Mostrar el reporte en una pestana (requiere la extension "Publish HTML Reports")
+    type: boolean
+    default: false
+
+variables:
+  - name: JMETER_VERSION
+    value: 5.6.3
+  - ${{ if eq(parameters.destino, 'servidor') }}:
+      - group: doctorya-lightsail
+      - name: API_HOST
+        value: $(SERVER_HOST)
+  - ${{ if eq(parameters.destino, 'docker') }}:
+      - name: API_HOST
+        value: localhost
+
+jobs:
+  - job: JMeter
+    displayName: Pruebas de integracion con JMeter (${{ parameters.destino }})
+    pool:
+      vmImage: ubuntu-latest
+    timeoutInMinutes: 40
+    steps:
+      - checkout: self
+
+      - ${{ if eq(parameters.destino, 'docker') }}:
+          - script: |
+              set -e
+              # Clave aleatoria solo para esta ejecucion; el .env no se sube al repositorio.
+              printf "DB_PASSWORD=ci-%s\nAPI_HOST_PORT=8080\n" "$(openssl rand -hex 12)" > .env
+              docker compose up -d --build
+              curl -sf --retry 60 --retry-delay 5 --retry-all-errors http://localhost:8080/api/bienvenido
+            displayName: Levantar la API y MySQL con Docker Compose
+
+      - ${{ if eq(parameters.destino, 'servidor') }}:
+          - script: curl -sf --retry 10 --retry-delay 5 --retry-all-errors "http://$(API_HOST):8080/api/bienvenido"
+            displayName: Comprobar que la API del servidor responde
+
+      - task: Cache@2
+        displayName: Cache de JMeter
+        inputs:
+          key: 'jmeter | "$(JMETER_VERSION)"'
+          path: $(Pipeline.Workspace)/jmeter
+
+      - script: |
+          set -e
+          if [ ! -x "$(Pipeline.Workspace)/jmeter/apache-jmeter-$(JMETER_VERSION)/bin/jmeter" ]; then
+            mkdir -p "$(Pipeline.Workspace)/jmeter"
+            curl -sSL --retry 3 "https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-$(JMETER_VERSION).tgz" \
+              | tar -xz -C "$(Pipeline.Workspace)/jmeter"
+          fi
+          "$(Pipeline.Workspace)/jmeter/apache-jmeter-$(JMETER_VERSION)/bin/jmeter" --version
+        displayName: Instalar JMeter $(JMETER_VERSION)
+
+      # Ejecuta cada plan, genera su reporte HTML y falla al final si alguna peticion fallo.
+      - script: |
+          JMETER="$(Pipeline.Workspace)/jmeter/apache-jmeter-$(JMETER_VERSION)/bin/jmeter"
+          mkdir -p resultados-jmeter/html
+          FALLO=0
+          for plan in jmeter/*.jmx; do
+            nombre=$(basename "$plan" .jmx)
+            echo "##[group]JMeter: $nombre"
+            "$JMETER" -n -t "$plan" \
+              -JHOST=$(API_HOST) -JPUERTO=8080 -JPROTOCOLO=http -Jprotocolo=http \
+              -l "resultados-jmeter/$nombre.jtl" \
+              -e -o "resultados-jmeter/html/$nombre" \
+              -j "resultados-jmeter/$nombre.log"
+            echo "##[endgroup]"
+            if [ ! -s "resultados-jmeter/$nombre.jtl" ] || grep -q ',false,' "resultados-jmeter/$nombre.jtl"; then
+              echo "##vso[task.logissue type=error]Hay peticiones de JMeter que fallaron en $nombre"
+              FALLO=1
+            fi
+          done
+          exit $FALLO
+        displayName: Ejecutar los planes de JMeter
+
+      # Pagina de inicio con un enlace al reporte de cada plan.
+      - script: |
+          {
+            echo '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Reportes JMeter - DoctorYa</title></head><body>'
+            echo "<h1>Reportes de JMeter - DoctorYa</h1><p>Ejecucion $(Build.BuildNumber) contra ${{ parameters.destino }}.</p><ul>"
+            for dir in resultados-jmeter/html/*/; do
+              nombre=$(basename "$dir")
+              echo "<li><a href=\"$nombre/index.html\">$nombre</a></li>"
+            done
+            echo '</ul></body></html>'
+          } > resultados-jmeter/html/index.html
+        displayName: Crear el indice de reportes
+        condition: succeededOrFailed()
+
+      - script: node jmeter/jtl-a-junit.js resultados-jmeter resultados-jmeter/junit-jmeter.xml
+        displayName: Convertir los resultados de JMeter a JUnit
+        condition: succeededOrFailed()
+
+      - task: PublishTestResults@2
+        displayName: Publicar los resultados de JMeter en la pestana Tests
+        condition: succeededOrFailed()
+        inputs:
+          testResultsFormat: JUnit
+          testResultsFiles: resultados-jmeter/junit-jmeter.xml
+          testRunTitle: JMeter (${{ parameters.destino }})
+
+      - task: PublishPipelineArtifact@1
+        displayName: Publicar el reporte HTML de JMeter
+        condition: succeededOrFailed()
+        inputs:
+          targetPath: resultados-jmeter/html
+          artifact: reporte-jmeter-html
+
+      - task: PublishPipelineArtifact@1
+        displayName: Publicar los resultados crudos (.jtl y logs)
+        condition: succeededOrFailed()
+        inputs:
+          targetPath: resultados-jmeter
+          artifact: resultados-jmeter-crudos
+
+      - ${{ if eq(parameters.pestanaHtml, true) }}:
+          - task: PublishHtmlReport@1
+            displayName: Mostrar el reporte HTML en una pestana
+            condition: succeededOrFailed()
+            inputs:
+              reportDir: resultados-jmeter/html
+              tabName: Reporte JMeter
+
+      - ${{ if eq(parameters.destino, 'docker') }}:
+          - script: docker compose logs --no-color --tail=200
+            displayName: Mostrar los logs de la API si algo fallo
+            condition: failed()
+
+          - script: docker compose down -v
+            displayName: Apagar los contenedores
+            condition: always()

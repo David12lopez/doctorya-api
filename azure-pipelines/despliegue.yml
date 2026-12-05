@@ -1,0 +1,113 @@
+# Pipeline de DESPLIEGUE de DoctorYa en Azure DevOps.
+# 1. Compila con Java 25 y ejecuta las pruebas automatizadas (JUnit + MockMvc).
+# 2. Si todo pasa y el cambio esta en main, entra por SSH al servidor Lightsail, actualiza el codigo,
+#    reconstruye la API con Docker Compose y comprueba que responde.
+# Configuracion necesaria en Azure DevOps: ver docs/azure-devops.md.
+
+trigger:
+  branches:
+    include:
+      - main
+
+# Los Pull Requests los valida el pipeline de pruebas; este solo despliega lo que ya esta en main.
+pr: none
+
+variables:
+  # Grupo de variables con SERVER_HOST (IP publica del servidor Lightsail).
+  - group: doctorya-lightsail
+  - name: MAVEN_CACHE_FOLDER
+    value: $(Pipeline.Workspace)/.m2/repository
+
+stages:
+  - stage: Compilar
+    displayName: Compilar y pruebas automatizadas
+    jobs:
+      - job: Maven
+        displayName: Compilar y ejecutar las pruebas
+        pool:
+          vmImage: ubuntu-latest
+        timeoutInMinutes: 25
+        steps:
+          - checkout: self
+
+          # Los agentes de Microsoft no traen Java 25: se instala Temurin 25.
+          - script: |
+              set -e
+              JDK_DIR="$(Agent.ToolsDirectory)/temurin-25"
+              mkdir -p "$JDK_DIR"
+              curl -sSL --retry 3 -o jdk.tar.gz \
+                "https://api.adoptium.net/v3/binary/latest/25/ga/linux/x64/jdk/hotspot/normal/eclipse"
+              tar -xzf jdk.tar.gz -C "$JDK_DIR" --strip-components=1
+              rm jdk.tar.gz
+              echo "##vso[task.setvariable variable=JAVA_HOME]$JDK_DIR"
+              echo "##vso[task.prependpath]$JDK_DIR/bin"
+            displayName: Instalar Java 25
+
+          - task: Cache@2
+            displayName: Cache de dependencias de Maven
+            inputs:
+              key: 'maven | "$(Agent.OS)" | pom.xml'
+              restoreKeys: |
+                maven | "$(Agent.OS)"
+              path: $(MAVEN_CACHE_FOLDER)
+
+          - script: |
+              set -e
+              java -version
+              chmod +x mvnw
+              ./mvnw -B verify -Dmaven.repo.local=$(MAVEN_CACHE_FOLDER)
+            displayName: Compilar y ejecutar las pruebas (mvnw verify)
+
+          - task: PublishTestResults@2
+            displayName: Publicar resultados de las pruebas
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: JUnit
+              testResultsFiles: '**/surefire-reports/TEST-*.xml'
+              testRunTitle: Pruebas automatizadas (JUnit)
+
+          - task: PublishPipelineArtifact@1
+            displayName: Guardar el JAR de la API
+            inputs:
+              targetPath: target/doctorya-0.0.1-SNAPSHOT.jar
+              artifact: api-jar
+
+  - stage: Desplegar
+    displayName: Desplegar en Lightsail
+    dependsOn: Compilar
+    # Solo despliega lo que llega a main (nunca ramas ni PRs).
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - deployment: Lightsail
+        displayName: Actualizar la API en el servidor
+        pool:
+          vmImage: ubuntu-latest
+        timeoutInMinutes: 30
+        # El entorno registra el historial de despliegues y permite exigir aprobaciones.
+        environment: doctorya-lightsail
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: none
+
+                # Mismo procedimiento que el despliegue de GitHub Actions (docs/despliegue-lightsail.md).
+                - task: SSH@0
+                  displayName: Actualizar el codigo y reconstruir con Docker Compose
+                  inputs:
+                    sshEndpoint: lightsail-doctorya
+                    runOptions: inline
+                    inline: |
+                      set -e
+                      cd ~/doctorya-api
+                      git checkout main
+                      git pull --ff-only origin main
+                      echo "Desplegando el commit $(git rev-parse --short HEAD)"
+                      docker compose up -d --build
+                    # git y docker escriben su progreso en stderr: no es un error.
+                    failOnStdErr: false
+
+                - script: |
+                    curl -sf --retry 40 --retry-delay 5 --retry-all-errors \
+                      "http://$(SERVER_HOST):8080/api/bienvenido"
+                  displayName: Comprobar que la API responde
